@@ -23,11 +23,16 @@ const CLASSES = [
   'abcdefghijklmnopqrstuvwxyz',
   '0123456789',
 ];
-const EXTRA = '!@#%^&*-_';
-const LENGTH = 20;
+// Letters and digits only, on purpose. This value passes through .env, Compose
+// interpolation, the Postgres entrypoint and SCRAM; characters with a shell,
+// dotenv or ${} meaning (`$ # * " '`) are where those layers disagreed, leaving
+// the API holding a password the database had stored differently.
+const EXTRA = '';
+const LENGTH = 32;
 
 // One character from every class, so it also clears the production seeder's
-// 12-character minimum without a human choosing one.
+// 12-character minimum (upper + lower + digit, 32 chars) without a human
+// choosing one.
 function strongPassword() {
   const all = CLASSES.join('') + EXTRA;
   const chars = CLASSES.map((c) => c[randomBytes(1)[0] % c.length]);
@@ -80,7 +85,7 @@ console.log(`Wrote to ${file}:`);
 console.log('  JWT_PUBLIC_KEY_BASE64, JWT_PRIVATE_KEY_BASE64  fresh RS256 pair');
 console.log(
   values.DB_PASS
-    ? '  DB_PASS  fresh 20-char password'
+    ? '  DB_PASS  fresh 32-char password'
     : '  DB_PASS  kept (already set)',
 );
 console.log(

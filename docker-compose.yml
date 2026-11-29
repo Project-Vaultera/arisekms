@@ -87,18 +87,14 @@ services:
 
 networks:
   arisekms_network:
-    name: arisekms_network
     driver: bridge
 
+# No explicit `name:` on these. A fixed name is global, so every second
+# checkout (a clone, a worktree, another contributor's directory) would mount
+# the same Postgres data directory and `down -v` would delete nothing. Letting
+# Compose prefix them with the project directory keeps each checkout separate.
 volumes:
   node_modules:
-    name: arisekms_backend_node_modules
-
   arisekms_fe_node_modules:
-    name: arisekms_fe_node_modules
-
   app_uploads:
-    name: arisekms_app_uploads
-
   arisekms_pgsql_data:
-    name: arisekms_pgsql_data
