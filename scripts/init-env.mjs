@@ -14,9 +14,23 @@
 // The JWT pair must be RSA PEM: jwt-auth.strategy.ts forces RS256, which an
 // HS256 secret does not satisfy.
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 
 const file = process.argv[2] ?? '.env';
+
+// The JWT pair is cached here and reused on every run. Regenerating it would
+// invalidate every token on a re-run, which "safe to re-run" must not do.
+// Deliberately not inside `.env`: a key is easier to inspect and copy as a PEM
+// file than as one 1.6 KB line. 0700, because the private key is in it.
+const KEYS_DIR = 'scripts/keys';
+const PRIVATE_KEY = `${KEYS_DIR}/jwt.private`;
+const PUBLIC_KEY = `${KEYS_DIR}/jwt.public`;
 
 const CLASSES = [
   'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
@@ -44,9 +58,9 @@ const MAIL_LENGTH = 24;
 // `>` characters are here to be stripped, not to be read.
 function generate(charsets, length) {
   const all = charsets.join('');
-  const chars = charsets.map((c) => c[randomBytes(1)[0] % c.length]);
+  const chars = charsets.map((c) => pick(c));
   while (chars.length < length) {
-    chars.push(all[randomBytes(1)[0] % all.length]);
+    chars.push(pick(all));
   }
   // Shuffle, so the guaranteed classes are not a predictable prefix.
   for (let i = chars.length - 1; i > 0; i -= 1) {
@@ -54,6 +68,19 @@ function generate(charsets, length) {
     [chars[i], chars[j]] = [chars[j], chars[i]];
   }
   return chars.join('');
+}
+
+// `% len` alone is slightly biased toward the first characters of a class,
+// which matters for a password: its last letter or two would come up less
+// often. Draw again when the byte lands past the last whole multiple, so every
+// character is equally likely.
+function pick(chars) {
+  const limit = 256 - (256 % chars.length);
+  let byte = randomBytes(1)[0];
+  while (byte >= limit) {
+    byte = randomBytes(1)[0];
+  }
+  return chars[byte % chars.length];
 }
 
 function strongPassword() {
@@ -64,20 +91,43 @@ function mailPassword() {
   return generate([...MAIL_CLASSES, MAIL_EXTRA], MAIL_LENGTH);
 }
 
-const { publicKey, privateKey } = generateKeyPairSync('rsa', {
-  modulusLength: 2048,
-  publicKeyEncoding: { type: 'spki', format: 'pem' },
-  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-});
-
 const b64 = (value) => Buffer.from(value, 'utf8').toString('base64');
+
+function jwtKeys() {
+  if (existsSync(PRIVATE_KEY) && existsSync(PUBLIC_KEY)) {
+    return {
+      publicKey: readFileSync(PUBLIC_KEY, 'utf8'),
+      privateKey: readFileSync(PRIVATE_KEY, 'utf8'),
+      generated: false,
+    };
+  }
+  return {
+    ...generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    }),
+    generated: true,
+  };
+}
+
+const { publicKey, privateKey, generated } = jwtKeys();
 
 let env = readFileSync(file, 'utf8');
 
-const values = {
-  JWT_PUBLIC_KEY_BASE64: b64(publicKey),
-  JWT_PRIVATE_KEY_BASE64: b64(privateKey),
-};
+// A pair already in .env wins over a new one, so an .env written before the
+// files existed keeps signing with the key its tokens were issued under.
+const values = {};
+if (!/^JWT_PUBLIC_KEY_BASE64=.+$/m.test(env)) {
+  values.JWT_PUBLIC_KEY_BASE64 = b64(publicKey);
+  values.JWT_PRIVATE_KEY_BASE64 = b64(privateKey);
+  if (generated) {
+    mkdirSync(KEYS_DIR, { recursive: true, mode: 0o700 });
+    chmodSync(KEYS_DIR, 0o700);
+    writeFileSync(PRIVATE_KEY, privateKey, { mode: 0o600 });
+    writeFileSync(PUBLIC_KEY, publicKey);
+  }
+}
 
 // Only fill an empty DB_PASS. A Postgres volume keeps the password it was
 // initialised with, so rotating this on an existing volume is a login failure,
@@ -104,7 +154,11 @@ for (const [key, value] of Object.entries(values)) {
 writeFileSync(file, env);
 
 console.log(`Wrote to ${file}:`);
-console.log('  JWT_PUBLIC_KEY_BASE64, JWT_PRIVATE_KEY_BASE64  fresh RS256 pair');
+console.log(
+  values.JWT_PRIVATE_KEY_BASE64
+    ? `  JWT_*_BASE64  from ${PRIVATE_KEY}`
+    : '  JWT_*_BASE64  kept (already set)',
+);
 console.log(
   values.DB_PASS
     ? '  DB_PASS  fresh 32-char password'
