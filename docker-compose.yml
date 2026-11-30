@@ -82,15 +82,14 @@ services:
     # SMTP itself stays unauthenticated on the internal network; only the web UI
     # is protected, by generating /data/auth from INBOX_PASSWORD at start. Set by
     # `docker compose` in the environment: Mailpit does not read `.env`.
-    command:
-      - --smtp-auth-accept-any
-      - --ui-auth-file=${MP_UI_AUTH_FILE}
+    # The binary is invoked absolute because this image has no PATH entry for it.
     entrypoint:
       - sh
       - -c
       - |
-        printf 'dev:%s\n' "$$INBOX_PASSWORD" > "$$MP_UI_AUTH_FILE"
-        exec mailpit
+        mkdir -p /data
+        printf 'dev:%s\n' "$$INBOX_PASSWORD" > /data/auth
+        exec /mailpit --smtp-auth-accept-any --smtp-auth-allow-insecure --ui-auth-file=/data/auth "$$@"
     environment:
       MP_MAX_MESSAGE_SIZE: ${MP_MAX_MESSAGE_SIZE:-1048576}
       INBOX_PASSWORD: ${INBOX_PASSWORD:?INBOX_PASSWORD must be set - run node scripts/init-env.mjs .env}
