@@ -52,5 +52,6 @@ export const configModuleOptions: ConfigModuleOptions = {
         otherwise: Joi.optional(),
       }),
     APP_THROTTLE_ENABLED: Joi.string().valid('0', '1').optional(),
+    APP_TRUSTED_PROXY_HOPS: Joi.number().integer().min(1).max(10).optional(),
   }),
 };
