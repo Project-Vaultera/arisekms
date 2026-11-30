@@ -4,167 +4,82 @@
 
 NestJS REST API + React/Vite + PostgreSQL in Docker Compose, optimized for Ubuntu on WSL2. AI agents must read `AGENTS.md` before editing.
 
+## Table of contents
+
+- [New contributor](#new-contributor)
+- [Prerequisites](#prerequisites)
+- [Returning contributor](#returning-contributor)
+- [First-run reference](#first-run-reference)
+- [Production deployment](#production-deployment)
+- [Daily commands](#daily-commands)
+- [Troubleshooting](#troubleshooting)
+- [Authentication](#authentication)
+- [Security baseline](#security-baseline)
+
 ## New contributor
 
-Goal: from a clean machine to a signed-in app, with the commands below and
-nothing else. Defaults are shown, so an omitted optional value is never a
-surprise.
+Goal: from a clean machine to a signed-in app, with one script and nothing else.
 
-**Prerequisites, done by you once** (the commands cannot install these):
+**Prerequisites, done by you once** (the script cannot install these):
 
 - Git.
-- Docker Engine with the Compose plugin. `docker compose version` must print
-  `v2.` or later. On Windows use WSL2 Ubuntu with Docker Desktop's WSL
-  integration on, and keep the clone under `/home/...`, not `/mnt/c/...`.
-
-The stack publishes its own host ports, so no `.env` editing is needed to start.
+- Docker Desktop running. `docker compose version` must print `v2.` or later. On
+  Windows use WSL2 Ubuntu with Docker Desktop's WSL integration on, and keep the
+  clone under `/home/...`, not `/mnt/c/...`.
 
 ```bash
 git clone https://github.com/Project-Vaultera/arisekms.git
 cd arisekms
-cp .env.template .env
-node scripts/init-env.mjs .env
-docker compose up -d --wait
-docker compose exec app npm run migration:run
-docker compose exec app npm run seed:dev
-curl -i http://localhost:3006/api/v1/health
-open http://localhost:5176/login          # macOS; xdg-open on Linux
+scripts/setup.sh
 ```
+
+`scripts/setup.sh` is one time and safe to re-run. It creates `.env` from
+`.env.example`, generates the JWT keypair, `DB_PASS` and `INBOX_PASSWORD`,
+starts the stack, migrates, seeds one dev account and prints the URLs. It never
+overwrites an existing `.env` and never changes an existing `DB_PASS`.
 
 Sign in as `dev.secretariat` with the value of `DEFAULT_ADMIN_USER_PASSWORD`
 in `.env` — `Arise@2026` unless you changed it. The account lands on
 **`/approvals`**, the first screen with content on it.
 
-To confirm the whole chain from the terminal instead of a browser, this must
-print `200` (it mints a token and reads `/reports?limit=1`, the call that page
-makes):
+Then, daily:
 
 ```bash
-TOKEN=$(curl -s -X POST http://localhost:3006/api/v1/auth/login \
-  -H 'Content-Type: application/json' \
-  -d "{\"username\":\"dev.secretariat\",\"password\":\"$(sed -n 's/^DEFAULT_ADMIN_USER_PASSWORD=//p' .env)\"}" \
-  | node -pe 'JSON.parse(require("fs").readFileSync(0)).data.accessToken')
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:3006/api/v1/reports?limit=1 \
-  -H "Authorization: Bearer $TOKEN"
+scripts/dev.sh              # everything, migrated
+scripts/dev.sh backend      # API + database + inbox only
+scripts/dev.sh frontend     # frontend only
 ```
 
-`node scripts/init-env.mjs .env` fills the three values a template cannot carry:
-both `JWT_*_BASE64` keys and `DB_PASS`. Nothing is sent anywhere and re-running
-is safe.
+`dev.sh` applies pending migrations on the backend path, so a pulled branch
+serves against the right schema. Arguments after the side go to Compose, e.g.
+`scripts/dev.sh backend --build`.
 
-`--wait` returns once every container reports healthy, so the next command
-cannot race the database.
+### 0. What the script does, by hand
 
-`seed:dev` creates one secretariat account and is safe to run twice; the
-second run leaves it alone. `npm run seed:all` adds 71 demo members and demo
-content on top if you want a populated app.
+`.env.example` lists every variable the API reads, one name per value, each
+commented with what it is and which process reads it. Two files are worth
+knowing about:
 
-## Returning contributor
+| File | Contains | Committed |
+| --- | --- | --- |
+| `.env.example` | every variable, defaults only, no secrets | yes |
+| `.env` | the same, plus generated secrets | no |
+
+To do it by hand: `cp .env.example .env`, then `node scripts/init-env.mjs .env`
+(both JWT keys and `DB_PASS`), `docker compose up -d --wait`,
+`docker compose exec app npm run migration:run`,
+`docker compose exec app npm run seed:dev`.
+
+Checks, if you want them from the terminal:
 
 ```bash
-git pull --ff-only
-docker compose up -d --wait
-docker compose exec app npm run migration:run
-curl -s http://localhost:3006/api/v1/health   # {"status":"ok"}
+curl -s http://localhost:3006/api/v1/health        # {"status":"ok"}
+curl -sI http://localhost:5176/login | head -1     # HTTP/1.1 200 OK
 ```
 
-If `init-env` is ever re-run, it keeps an existing `DB_PASS`: a Postgres volume
-only keeps the password it was created with.
-
-## Table of contents
-
-- [New contributor](#new-contributor)
-- [Returning contributor](#returning-contributor)
-- [Prerequisites](#prerequisites)
-- [Product scope](#product-scope)
-- [Technology stack](#technology-stack)
-- [Repository structure](#repository-structure)
-- [Local services](#local-services)
-- [First-run reference](#first-run-reference)
-- [Production deployment](#production-deployment)
-- [Branch switching and resets](#branch-switching-and-resets)
-- [Application configuration](#application-configuration)
-- [Authentication](#authentication)
-- [Daily commands](#daily-commands)
-- [Troubleshooting](#troubleshooting)
-- [Security baseline](#security-baseline)
-- [Working with AI coding agents](#working-with-ai-coding-agents)
-- [License](#license)
-
-## Product scope
-
-KMS placeholder — domain entities are TBD:
-
-| Area | Status |
-| --- | --- |
-| Workspaces / tenants | TBD (single-tenant code; company scoping only in ticket/certificate/report/activity via `getCompanyMemberUserIds`) |
-| Identity and access | Starter JWT (see Authentication) + role ACLs per module |
-| Documents / notes | Knowledge moderation live: member upload → `submitted`, staff auto-`approved`, `POST :id/review`, `GET :id/history` |
-| Tags and search | Title/description/ID search + category filter on Knowledge Products |
-| Sharing | Approved docs visible to all; own pending docs visible to author only |
-| Audit history | `src/audit/` (writes auto-recorded) + per-document timeline (`KNOWLEDGE_*` actions) |
-
-First slice done: sign in → member submits report/knowledge → staff approves in Approvals → member sees it in library. Cross-tenant 404 hiding is still TBD (see `SECURITY.md` H6).
-
-## Technology stack
-
-| Layer | Technology |
-| --- | --- |
-| Backend API | NestJS REST API ([starter](https://github.com/monstar-lab-oss/nestjs-starter-rest-api)) |
-| Frontend | React 19 + Vite 8 + Tailwind v4 + shadcn `dashboard-01` block + Bklit charts + HugeIcons (`arisekms-fe/`) |
-| Database | PostgreSQL 16.3 via TypeORM migrations |
-| Auth | Local JWT (RS256 access + refresh rotation) |
-| Docs | Swagger/OpenAPI |
-| Local orchestration | Docker Compose + Adminer |
-
-## Repository structure
-
-```text
-arisekms/
-├── src/                 # NestJS app (modules, shared/, main.ts, cli.ts)
-├── test/                # Backend e2e
-├── migrations/          # TypeORM migrations (only way to change schema)
-├── scripts/             # generate-jwt-keys, npm
-├── arisekms-fe/         # React placeholder (api/client.js, App.jsx)
-├── deploy/              # Caddyfile, deploy.sh, backup.sh (production)
-├── docs/
-├── docker-compose.yml          # local dev stack
-├── docker-compose.prod.yml     # production stack (Caddy + API + Postgres)
-├── Dockerfile.prod             # production API image
-├── Dockerfile.web              # SPA build + Caddy edge image
-├── .env.template
-├── .env.production.template
-├── AGENTS.md
-└── README.md
-```
-
-## Local services
-
-`docker compose up` starts all of these. Check one with the command in the last
-column; URLs are the browser-facing ones and are `curl`-able from the host.
-
-| Process | Compose name | URL | "It is up" is |
-| --- | --- | --- | --- |
-| Frontend (React dev server) | `frontend` | <http://localhost:5176> | `curl -sI http://localhost:5176/login` → `200` |
-| API | `app` | <http://localhost:3006/api/v1> | `curl -s http://localhost:3006/api/v1/health` → `{"status":"ok"}` |
-| API docs (development only) | `app` | <http://localhost:3006/api/v1/swagger> | opens in a browser; `404` in production |
-| Database | `pgsqldb` | `localhost:5436` from the host, `pgsqldb:5432` in Compose | `docker compose ps pgsqldb` → `healthy` |
-| Mail catcher (inbox) | `mailpit` | <http://localhost:8025> | signs in as `dev` with `INBOX_PASSWORD`; the message list then loads |
-| DB browser | `adminer` | <http://localhost:8086> | opens in a browser |
-
-Host ports are overridable in `.env` (`APP_PORT`, `FRONTEND_PORT`,
-`PGSQL_HOST_PORT`, `ADMINER_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT`);
-change `APP_PUBLIC_URL` too if you move the frontend, or mailed links break.
-
-Reset and invite mail never leaves the machine: `MAIL_TRANSPORT=smtp` points at
-`mailpit` and every message is readable at <http://localhost:8025>, signed in as
-`dev` with `INBOX_PASSWORD`. Set `MAIL_TRANSPORT=log` to get the link in
-`docker compose logs -f app` instead.
-
-Mailpit needs a password because Resend rejects `@example.com` recipients, so
-an `@example.com` address cannot be tested against Resend — Mailpit is the only
-inbox those accounts have. Both the password and the raised 1 MiB message limit
-exist so a real invite mail renders here.
+`seed:dev` creates one secretariat account and is safe to run twice; the second
+run leaves it alone. `npm run seed:all` adds 71 demo members and demo content on
+top if you want a populated app.
 
 ## Prerequisites
 
@@ -182,22 +97,28 @@ docker compose version && git --version && docker info   # docker info must not 
 Docker Desktop or the daemon must be running, or `up` fails with "cannot connect
 to the Docker daemon".
 
-## Prerequisites
-
-Windows 10/11, WSL2 Ubuntu, Docker Desktop with WSL Integration → Ubuntu, Git inside Ubuntu. Keep the repo under `/home/...`, not `/mnt/c/...`.
+## Returning contributor
 
 ```bash
-docker --version && docker compose version && git --version && docker info
-wsl --list --verbose   # run in PowerShell, Ubuntu must show VERSION 2
+git pull --ff-only
+scripts/dev.sh            # starts, and migrates on the way
 ```
+
+`scripts/setup.sh` needs no re-run after a pull; it is safe if you are unsure.
+If it is re-run it keeps your `DB_PASS`, because a Postgres volume only keeps
+the password it was created with. Update an existing `.env` against
+`.env.example` when variables are added — `docker compose` names any it needs.
 
 ## First-run reference
 
+Scripts wrap all of this: `scripts/setup.sh` once, then `scripts/dev.sh`. The
+sections below are what the settings mean and the underlying commands.
+
 ### 1. Environment
 
-The quick start above is the whole thing. What each step means:
+What each part of `.env` is for:
 
-- `.env.template` lists every variable the API reads on boot, commented with
+- `.env.example` lists every variable the API reads on boot, commented with
   what it is and which process reads it.
 - `scripts/init-env.mjs .env` replaces the empty `JWT_*_BASE64` and `DB_PASS`
   with generated values. It keeps an existing `DB_PASS`, because a Postgres
@@ -260,9 +181,9 @@ On production run `npm run seed:roles:prod` instead. It needs
 `SEED_ROLES_ONLY=arisemember,ariseanalyst` narrows the run to those accounts —
 see [`docs/specs/production-seeding.md`](docs/specs/production-seeding.md).
 
-Demo content accounts (from `seed:demo`, §4): `demo.member.1`–`71`, password `DemoPass123!` (eleven inactive). Default admin: `it-admin` / `DEFAULT_ADMIN_USER_PASSWORD`.
+Demo content accounts (from `seed:demo`, §5): `demo.member.1`–`71`, password `DemoPass123!` (eleven inactive). Default admin: `it-admin` / `DEFAULT_ADMIN_USER_PASSWORD`.
 
-### 4. Seed demo dashboard data (optional)
+### 5. Seed demo dashboard data (optional)
 
 ```bash
 docker compose exec app npm run seed:demo
@@ -279,7 +200,7 @@ DELETE FROM users WHERE username LIKE 'demo.member.%';  -- cascades their report
 DELETE FROM knowledge_documents WHERE title LIKE 'Demo:%';
 ```
 
-### 4b. Knowledge moderation (how docs flow)
+### 6. Knowledge moderation (how docs flow)
 
 - Member `POST /api/v1/knowledge` (multipart: `title`, `description`, `category`, `file`) → saved `submitted`, visible to author only.
 - Staff (secretariat/IT admin) uploads skip the queue → saved `approved`.
@@ -290,7 +211,7 @@ DELETE FROM knowledge_documents WHERE title LIKE 'Demo:%';
 - Migration `AddKnowledgeModeration` backfills pre-moderation docs to `approved`.
 - FE: Knowledge Products page (search + category filter, Preview/Download, Upload Document modal, status badges, History dialog); Approvals page Documents tab with bulk approve/reject.
 
-### 4c. Profile, avatar, sessions, invites
+### 7. Profile, avatar, sessions, invites
 
 - `PATCH /api/v1/users/me` — self-service `name`, `email`, `gender` + password change (`password` + `currentPassword`, 6–100 chars). A password change bumps `tokenVersion`, signing out **all** devices including this one — FE redirects to login.
 - `POST /api/v1/users/me/sessions/revoke` — sign out all devices now (bumps `tokenVersion`).
@@ -299,7 +220,7 @@ DELETE FROM knowledge_documents WHERE title LIKE 'Demo:%';
 - `POST /api/v1/auth/forgot-password` — always `202`; mails a reset link (lands in Mailpit). `POST /api/v1/auth/reset-password` sets it. Both sign out existing sessions.
 - FE Profile page: avatar upload/remove, personal info, password change, sign-out-all-devices, activity overview.
 
-### 5. Verify (what actually exists)
+### 8. Verify (what actually exists)
 
 `GET /api/v1/health` returns `{"status":"ok"}` (also used by container healthchecks). Verify with:
 

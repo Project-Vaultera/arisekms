@@ -19,7 +19,7 @@ Date: 2026-10-31, addendum 2026-11-01. Scope: `src/` (NestJS 11 API), `arisekms-
 | Medium | 8 | M1–M8 |
 | Low / hardening | 6 | L0–L6 |
 
-No SQL injection (parameterized `$1` / ORM), no committed `.env` (only `.env.template`), uploads git-ignored. Biggest chain: XSS → `localStorage` token theft → long-lived JWT + unauthenticated Swagger/Adminer recon over plain HTTP.
+No SQL injection (parameterized `$1` / ORM), no committed `.env` (only `.env.example`), uploads git-ignored. Biggest chain: XSS → `localStorage` token theft → long-lived JWT + unauthenticated Swagger/Adminer recon over plain HTTP.
 
 ## High
 
@@ -37,7 +37,7 @@ No SQL injection (parameterized `$1` / ORM), no committed `.env` (only `.env.tem
 - Fix: require `tokenVersion` claim (reject if missing) after backfilling column; keep disabled-check as-is.
 
 ### H4 — Known default credentials in repo + seed script
-- `src/seed-roles.ts:9` (`PASSWORD='Arise@2026'`), `:66-71` resets password+role on every run; usernames `ariseitadmin/arisesecretariat/arisemember/ariseanalyst` documented in `AGENTS.md`; `/.env.template:16` commits same password.
+- `src/seed-roles.ts:9` (`PASSWORD='Arise@2026'`), `:66-71` resets password+role on every run; usernames `ariseitadmin/arisesecretariat/arisemember/ariseanalyst` documented in `AGENTS.md`; `/.env.example:49` commits same password.
 - Fix: no production `seed:roles`; fail closed when `NODE_ENV=production`; generate random password per env, print once; remove real password from template/docs.
 
 ### H5 — Swagger + Adminer + plaintext HTTP exposed
