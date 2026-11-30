@@ -129,6 +129,32 @@ describe('seeding gate', () => {
         resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, prodEnv()),
       ).toThrow(SeedingRefusedError);
     });
+
+    it('treats a blank value as blank, not as unset', () => {
+      expect(
+        resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, { [PASSWORD_ENV]: '  ' }),
+      ).toBe(DEV_PASSWORD);
+    });
+
+    it('refuses a blank value when told not to fall back, naming the fix', () => {
+      expect(() =>
+        resolveSeedPassword(
+          PASSWORD_ENV,
+          DEV_PASSWORD,
+          { [PASSWORD_ENV]: '' },
+          false,
+        ),
+      ).toThrow(/npm run setup/);
+    });
+
+    it('still refuses a blank value in production whatever the fallback flag', () => {
+      expect(() =>
+        resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, prodEnv(), false),
+      ).toThrow(/APP_ENV=production/);
+      expect(() =>
+        resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, prodEnv(), true),
+      ).toThrow(SeedingRefusedError);
+    });
   });
 
   describe('parseSeedOnly', () => {

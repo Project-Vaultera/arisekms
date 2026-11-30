@@ -55,8 +55,10 @@ failing, not a script's.
 cannot race the database.
 
 Sign in as `dev.secretariat` with the value of `DEFAULT_ADMIN_USER_PASSWORD`
-in `.env`. The template carries no default, so every checkout has its own.
-The account lands on **`/approvals`**, the first screen with content on it.
+in `.env`. `seed:dev` refuses to run while that is empty and says to run
+`npm run setup` first, so every checkout has its own password rather than a
+shared default. The account lands on **`/approvals`**, the first screen with
+content on it.
 
 Then, daily:
 
@@ -372,7 +374,7 @@ Only failures encountered while setting this up, with how each was produced.
 | `password authentication failed for user "root"` | `DB_PASS` changed while an existing volume kept the old one; a volume only keeps its creation password | Restore the old `DB_PASS`, or `docker compose down -v` (drops the dev database). |
 | Sign-in stores a session but the page stays blank until a manual refresh | Stale or missing `VITE_API_URL`; Vite inlines it at serve time | `docker compose up -d --force-recreate frontend`, hard-reload. Check `docker compose exec frontend sh -c 'echo $VITE_API_URL'`. |
 | Browser calls `http://app:3006/...` | The in-Compose host was used instead of the browser-facing one | `VITE_API_URL` must be `http://localhost:3006/api/v1`. |
-| `seed:dev` fails validation on `DEFAULT_ADMIN_USER_PASSWORD` | The value was replaced with something outside 6-100 characters | Keep it 12+ characters with a symbol, e.g. `Arise@2026`. |
+| `seed:dev` refuses with `DEFAULT_ADMIN_USER_PASSWORD is set but empty` | Setup did not run, or the line was cleared | `npm run setup` generates one |
 | A seed creates nothing and `down -v` changes nothing | An older `docker-compose.yml` gave the volumes fixed global `name:`s, so a second checkout shared the first one's database and project | Update `docker-compose.yml`; volumes now take the project directory as a prefix (`<dir>_arisekms_pgsql_data`). |
 | `database "root" does not exist` from `psql -U root` with no `-d` | No default database is named after the role | Pass it: `psql -U root -d example_db`. |
 | Everything is empty and endpoints return `[]` | Nothing seeded | `docker compose exec app npm run seed:dev` |

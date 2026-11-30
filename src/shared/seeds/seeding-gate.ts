@@ -73,13 +73,22 @@ export function assertSeedingAllowed(
 }
 
 /**
- * An explicit environment password wins. The development default is only a
- * fallback outside production; production throws instead of using it.
+ * An explicitly supplied environment password wins. A *blank* value is a common
+ * mistake — the template ships the variable with nothing after `=` — and it used
+ * to be indistinguishable from unset.
+ *
+ * When it is blank outside production, only `DEFAULT_ADMIN_USER_PASSWORD` is
+ * filled outside the seeders' reach (`scripts/setup.sh` generates it), so that
+ * one refuses and names its generator. `SEED_ROLES_PASSWORD` and
+ * `SEED_DEMO_PASSWORD` have no generator, so they still fall back to their
+ * documented development default. Production refuses a blank or a missing value
+ * for all three.
  */
 export function resolveSeedPassword(
   passwordEnvVar: string,
   devFallback: string,
   env: NodeJS.ProcessEnv = process.env,
+  fallbackOnBlank = true,
 ): string {
   const provided = read(env, passwordEnvVar);
   if (provided) {
@@ -90,7 +99,14 @@ export function resolveSeedPassword(
       `${passwordEnvVar} must be set when APP_ENV=production.`,
     );
   }
-  return devFallback;
+  if (fallbackOnBlank) {
+    return devFallback;
+  }
+  throw new SeedingRefusedError(
+    `${passwordEnvVar} is set but empty in .env.\n` +
+      'Run `npm run setup` first: it generates one. Entering the generated value by\n' +
+      'hand is the same thing, and nothing else fills this variable.',
+  );
 }
 
 /**
