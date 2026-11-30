@@ -6,14 +6,9 @@ import { AppModule } from '../../src/app.module';
 import { ROLE } from '../../src/auth/constants/role.constant';
 import { AuthTokenOutput } from '../../src/auth/dtos/auth-token-output.dto';
 import { resetLoginThrottle } from '../../src/auth/guards/login-throttle.guard';
-import {
-  closeDBAfterTest,
-  createDBEntities,
-  resetDBBeforeTest,
-  seedAdminUser,
-} from '../test-utils';
+import { closeDBAfterTest, createDBEntities, describeDb, resetDBBeforeTest, seedAdminUser } from '../test-utils';
 
-describe('Knowledge moderation (e2e)', () => {
+describeDb('Knowledge moderation (e2e)', () => {
   let app: INestApplication;
   let authTokenForAdmin: AuthTokenOutput;
 
@@ -36,7 +31,7 @@ describe('Knowledge moderation (e2e)', () => {
 
   async function inviteAndLogin(username: string, role: ROLE): Promise<string> {
     await request(app.getHttpServer())
-      .post('/users/invite')
+      .post('/auth/invite')
       .set('Authorization', `Bearer ${authTokenForAdmin.accessToken}`)
       .send({ username, name: username, email: `${username}@example.com`, password: 'member-pass-1', roles: [role], isAccountDisabled: false })
       .expect(HttpStatus.CREATED);
@@ -62,6 +57,7 @@ describe('Knowledge moderation (e2e)', () => {
     resetLoginThrottle();
     await resetDBBeforeTest();
     await createDBEntities();
+    await closeDBAfterTest();
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],

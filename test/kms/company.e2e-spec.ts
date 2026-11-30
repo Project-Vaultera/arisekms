@@ -5,12 +5,7 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { AuthTokenOutput } from '../../src/auth/dtos/auth-token-output.dto';
 import { UserOutput } from '../../src/user/dtos/user-output.dto';
-import {
-  closeDBAfterTest,
-  createDBEntities,
-  resetDBBeforeTest,
-  seedAdminUser,
-} from '../test-utils';
+import { closeDBAfterTest, createDBEntities, describeDb, resetDBBeforeTest, seedAdminUser } from '../test-utils';
 
 const PDF_BUFFER = Buffer.from('%PDF-1.4 mock report for e2e');
 
@@ -37,7 +32,7 @@ async function registerAndLogin(
   return { user: reg.body.data, token: login.body.data };
 }
 
-describe('Company visibility (e2e)', () => {
+describeDb('Company visibility (e2e)', () => {
   let app: INestApplication;
   let adminToken: AuthTokenOutput;
   let a1Token: AuthTokenOutput;
@@ -51,6 +46,7 @@ describe('Company visibility (e2e)', () => {
   beforeAll(async () => {
     await resetDBBeforeTest();
     await createDBEntities();
+    await closeDBAfterTest();
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],

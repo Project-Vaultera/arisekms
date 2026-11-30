@@ -5,12 +5,7 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { AuthTokenOutput } from '../../src/auth/dtos/auth-token-output.dto';
 import { UserOutput } from '../../src/user/dtos/user-output.dto';
-import {
-  closeDBAfterTest,
-  createDBEntities,
-  resetDBBeforeTest,
-  seedAdminUser,
-} from '../test-utils';
+import { closeDBAfterTest, createDBEntities, describeDb, resetDBBeforeTest, seedAdminUser } from '../test-utils';
 
 async function registerAndLogin(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -69,7 +64,7 @@ const PRIMARY_CONTACT = {
   sameAsRegistered: true,
 };
 
-describe('Membership profile (e2e)', () => {
+describeDb('Membership profile (e2e)', () => {
   let app: INestApplication;
   let adminToken: AuthTokenOutput;
   let memberToken: AuthTokenOutput;
@@ -80,6 +75,7 @@ describe('Membership profile (e2e)', () => {
   beforeAll(async () => {
     await resetDBBeforeTest();
     await createDBEntities();
+    await closeDBAfterTest();
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],

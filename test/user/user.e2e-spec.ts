@@ -6,14 +6,9 @@ import { AppModule } from '../../src/app.module';
 import { AuthTokenOutput } from '../../src/auth/dtos/auth-token-output.dto';
 import { resetLoginThrottle } from '../../src/auth/guards/login-throttle.guard';
 import { UserOutput } from '../../src/user/dtos/user-output.dto';
-import {
-  closeDBAfterTest,
-  createDBEntities,
-  resetDBBeforeTest,
-  seedAdminUser,
-} from '../test-utils';
+import { closeDBAfterTest, createDBEntities, describeDb, resetDBBeforeTest, seedAdminUser } from '../test-utils';
 
-describe('UserController (e2e)', () => {
+describeDb('UserController (e2e)', () => {
   let app: INestApplication;
   let adminUser: UserOutput;
   let authTokenForAdmin: AuthTokenOutput;
@@ -21,6 +16,7 @@ describe('UserController (e2e)', () => {
   beforeAll(async () => {
     await resetDBBeforeTest();
     await createDBEntities();
+    await closeDBAfterTest();
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],

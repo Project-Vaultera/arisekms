@@ -11,17 +11,19 @@ import { AppModule } from './../../src/app.module';
 import {
   closeDBAfterTest,
   createDBEntities,
+  describeDb,
   resetDBBeforeTest,
   seedAdminUser,
 } from './../test-utils';
 
-describe('AuthController (e2e)', () => {
+describeDb('AuthController (e2e)', () => {
   let app: INestApplication;
   let authTokenForAdmin: AuthTokenOutput;
 
   beforeAll(async () => {
     await resetDBBeforeTest();
     await createDBEntities();
+    await closeDBAfterTest();
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [AppModule],

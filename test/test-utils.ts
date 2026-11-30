@@ -1,6 +1,6 @@
 import { HttpStatus, INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { createConnection, getConnection } from 'typeorm';
+import { createConnection, getConnection, getConnectionManager } from 'typeorm';
 
 import { ROLE } from '../src/auth/constants/role.constant';
 import { LoginInput } from '../src/auth/dtos/auth-login-input.dto';
@@ -10,8 +10,14 @@ import { CreateUserInput } from '../src/user/dtos/user-create-input.dto';
 import { UserOutput } from '../src/user/dtos/user-output.dto';
 import { UserService } from '../src/user/services/user.service';
 
-const TEST_DB_HOST = process.env.TEST_DB_HOST || 'localhost';
+// The server and credentials come from `setup-e2e` (run before AppModule is
+// imported), so the helper's own connections always meet the app's. They stay
+// separate: adding `TEST_DB_CONNECTION_NAME` to the app's manager would throw on
+// a second reset, and the app connection wraps a named one with app options.
 const TEST_DB_CONNECTION_NAME = 'e2e_test_connection';
+const TEST_DB_HOST = process.env.DB_HOST!;
+const TEST_DB_PORT = Number(process.env.DB_PORT);
+
 export const TEST_DB_NAME = 'e2e_test_db';
 
 export const resetDBBeforeTest = async (): Promise<void> => {
@@ -24,12 +30,15 @@ export const resetDBBeforeTest = async (): Promise<void> => {
     name: TEST_DB_CONNECTION_NAME,
     type: 'postgres',
     host: TEST_DB_HOST,
-    port: 5432,
-    username: 'root',
-    password: 'example',
+    port: TEST_DB_PORT,
+    username: process.env.DB_USER,
+    password: process.env.DB_PASS,
     database: 'postgres',
   });
 
+  // A leftover connection keeps `drop database` a silent no-op (`if exists`),
+  // and the `create` then fails on the existing one.
+  await connection.query('select pg_terminate_backend(pid) from pg_stat_activity where datname = $1', [TEST_DB_NAME]);
   await connection.query(`drop database if exists ${TEST_DB_NAME}`);
   await connection.query(`create database ${TEST_DB_NAME}`);
 
@@ -42,9 +51,9 @@ export const createDBEntities = async (): Promise<void> => {
     name: TEST_DB_CONNECTION_NAME,
     type: 'postgres',
     host: TEST_DB_HOST,
-    port: 5432,
-    username: 'root',
-    password: 'example',
+    port: TEST_DB_PORT,
+    username: process.env.DB_USER,
+    password: process.env.DB_PASS,
     database: TEST_DB_NAME,
     entities: [__dirname + '/../src/**/*.entity{.ts,.js}'],
     synchronize: true,
@@ -87,9 +96,19 @@ export const seedAdminUser = async (
   return { adminUser, authTokenForAdmin };
 };
 
+// Called both right after the schema is created (the app must not share this
+// connection) and again in `afterAll`, so it must tolerate being closed twice.
 export const closeDBAfterTest = async (): Promise<void> => {
-  console.log(`Closing connection to ${TEST_DB_NAME} database`);
-  const connection = await getConnection(TEST_DB_CONNECTION_NAME);
-
-  await connection.close();
+  const manager = getConnectionManager();
+  if (!manager.has(TEST_DB_CONNECTION_NAME)) return;
+  const connection = getConnection(TEST_DB_CONNECTION_NAME);
+  if (connection.isConnected) await connection.close();
 };
+
+// e2e suites need a live database. Plain `npm test` also runs these files,
+// often without a stack; `setup-e2e` has already said whether there is one, and
+// skipping the suite here keeps the assertions from running against nothing.
+export function describeDb(name: string, suite: () => void): void {
+  const live = process.env.E2E_DB_REACHABLE === 'true';
+  (live ? describe : describe.skip)(name, suite);
+}

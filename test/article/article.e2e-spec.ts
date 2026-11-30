@@ -6,14 +6,9 @@ import { AppModule } from '../../src/app.module';
 import { ArticleOutput } from '../../src/article/dtos/article-output.dto';
 import { AuthTokenOutput } from '../../src/auth/dtos/auth-token-output.dto';
 import { UserOutput } from '../../src/user/dtos/user-output.dto';
-import {
-  closeDBAfterTest,
-  createDBEntities,
-  resetDBBeforeTest,
-  seedAdminUser,
-} from '../test-utils';
+import { closeDBAfterTest, createDBEntities, describeDb, resetDBBeforeTest, seedAdminUser } from '../test-utils';
 
-describe('ArticleController (e2e)', () => {
+describeDb('ArticleController (e2e)', () => {
   let app: INestApplication;
   let adminUser: UserOutput;
   let authTokenForAdmin: AuthTokenOutput;
@@ -21,6 +16,7 @@ describe('ArticleController (e2e)', () => {
   beforeAll(async () => {
     await resetDBBeforeTest();
     await createDBEntities();
+    await closeDBAfterTest();
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
