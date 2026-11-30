@@ -53,7 +53,13 @@ export function GovernanceUsers() {
         setUsers(res.data.data ?? []);
         setTotal(res.data.meta?.count ?? 0);
       })
-      .catch(() => toast.error('Could not load users'))
+      .catch((err) => {
+        const status = err?.response?.status;
+        toast.error(
+          status === 403 ? 'You need a staff role to see users' : 'Could not load users',
+          { description: status && status !== 403 ? err?.response?.data?.error?.message : undefined },
+        );
+      })
       .finally(() => setLoading(false));
   }
 

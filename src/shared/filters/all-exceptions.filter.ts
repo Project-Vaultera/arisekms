@@ -73,6 +73,19 @@ export class AllExceptionsFilter<T> implements ExceptionFilter {
     errorName = errorName || 'InternalException';
     message = message || 'Internal server error';
 
+    // Validation failures put the per-field text in the response body while the
+    // exception message stays the generic "Bad Request Exception", and the
+    // frontend showed that generic string. Hoist the field messages into
+    // `message` so a 400 is actionable; `details` still carries the original.
+    if (statusCode === HttpStatus.BAD_REQUEST && details) {
+      const body = details as { message?: unknown };
+      const parts = Array.isArray(body.message) ? body.message : [];
+      const text = parts.filter((p): p is string => typeof p === 'string');
+      if (text.length) {
+        message = text.join('; ');
+      }
+    }
+
     // NOTE: For reference, please check https://cloud.google.com/apis/design/errors
     const error = {
       statusCode,

@@ -109,6 +109,51 @@ describe('AllExceptionsFilter', () => {
     );
   });
 
+  it('should hoist validation field messages into message on a 400', () => {
+    // Nest builds this body for a class-validator failure; the exception message
+    // stays "Bad Request Exception", which is what the frontend used to show.
+    const exception = new HttpException(
+      {
+        statusCode: HttpStatus.BAD_REQUEST,
+        message: [
+          'username must be longer than or equal to 6 characters',
+          'email must be an email',
+        ],
+        error: 'Bad Request',
+      },
+      HttpStatus.BAD_REQUEST,
+    );
+
+    filter.catch(exception, mockContext);
+
+    expect(mockResponse.json).toBeCalledWith(
+      expect.objectContaining({
+        error: expect.objectContaining({
+          statusCode: HttpStatus.BAD_REQUEST,
+          message:
+            'username must be longer than or equal to 6 characters; email must be an email',
+          details: expect.objectContaining({ error: 'Bad Request' }),
+        }),
+      }),
+    );
+  });
+
+  it('should leave a 400 message alone when the body carries no field text', () => {
+    const exception = new HttpException(
+      { statusCode: HttpStatus.BAD_REQUEST, message: 'Bad Request' },
+      HttpStatus.BAD_REQUEST,
+    );
+
+    filter.catch(exception, mockContext);
+
+    // Nothing to hoist, so the exception's own message survives untouched.
+    expect(mockResponse.json).toBeCalledWith(
+      expect.objectContaining({
+        error: expect.objectContaining({ message: 'Bad Request' }),
+      }),
+    );
+  });
+
   it('should handle exception with object type message', async () => {
     filter.catch(mockException2, mockContext);
     expect(mockResponse.json).toBeCalledWith(

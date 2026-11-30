@@ -30,13 +30,22 @@ const CLASSES = [
 const EXTRA = '';
 const LENGTH = 32;
 
-// One character from every class, so it also clears the production seeder's
-// 12-character minimum (upper + lower + digit, 32 chars) without a human
-// choosing one.
-function strongPassword() {
-  const all = CLASSES.join('') + EXTRA;
-  const chars = CLASSES.map((c) => c[randomBytes(1)[0] % c.length]);
-  while (chars.length < LENGTH) {
+const MAIL_CLASSES = [
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+  'abcdefghijklmnopqrstuvwxyz',
+  '0123456789',
+];
+// A mail inbox needs a symbol to be accepted by the production mail service, so
+// unlike DB_PASS this one cannot be alphanumeric-only. Keep the symbol off `$`,
+// which Compose would interpolate, and off quotes, which .env strips.
+const MAIL_EXTRA = '#%@!-_';
+const MAIL_LENGTH = 24;
+
+// `>` characters are here to be stripped, not to be read.
+function generate(charsets, length) {
+  const all = charsets.join('');
+  const chars = charsets.map((c) => c[randomBytes(1)[0] % c.length]);
+  while (chars.length < length) {
     chars.push(all[randomBytes(1)[0] % all.length]);
   }
   // Shuffle, so the guaranteed classes are not a predictable prefix.
@@ -45,6 +54,14 @@ function strongPassword() {
     [chars[i], chars[j]] = [chars[j], chars[i]];
   }
   return chars.join('');
+}
+
+function strongPassword() {
+  return generate(CLASSES, LENGTH);
+}
+
+function mailPassword() {
+  return generate([...MAIL_CLASSES, MAIL_EXTRA], MAIL_LENGTH);
 }
 
 const { publicKey, privateKey } = generateKeyPairSync('rsa', {
@@ -69,6 +86,11 @@ if (!/^DB_PASS=.+$/m.test(env)) {
   values.DB_PASS = strongPassword();
 }
 
+// Same rule for the Mailpit inbox password, and for the same reason.
+if (!/^INBOX_PASSWORD=.+$/m.test(env)) {
+  values.INBOX_PASSWORD = mailPassword();
+}
+
 for (const [key, value] of Object.entries(values)) {
   const line = `${key}=${value}`;
   const pattern = new RegExp(`^${key}=.*$`, 'm');
@@ -87,6 +109,11 @@ console.log(
   values.DB_PASS
     ? '  DB_PASS  fresh 32-char password'
     : '  DB_PASS  kept (already set)',
+);
+console.log(
+  values.INBOX_PASSWORD
+    ? '  INBOX_PASSWORD  fresh 24-char Mailpit inbox password'
+    : '  INBOX_PASSWORD  kept (already set)',
 );
 console.log(
   '\nIf you later change DB_PASS, an existing Postgres volume keeps the old ' +

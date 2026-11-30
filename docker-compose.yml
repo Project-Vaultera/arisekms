@@ -79,9 +79,26 @@ services:
   # sends in MAIL_TRANSPORT=smtp mode lands here and is never delivered onward.
   mailpit:
     image: axllent/mailpit:latest
+    # SMTP itself stays unauthenticated on the internal network; only the web UI
+    # is protected, by generating /data/auth from INBOX_PASSWORD at start. Set by
+    # `docker compose` in the environment: Mailpit does not read `.env`.
+    command:
+      - --smtp-auth-accept-any
+      - --ui-auth-file=${MP_UI_AUTH_FILE}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        printf 'dev:%s\n' "$$INBOX_PASSWORD" > "$$MP_UI_AUTH_FILE"
+        exec mailpit
+    environment:
+      MP_MAX_MESSAGE_SIZE: ${MP_MAX_MESSAGE_SIZE:-1048576}
+      INBOX_PASSWORD: ${INBOX_PASSWORD:?INBOX_PASSWORD must be set - run node scripts/init-env.mjs .env}
     ports:
       - "${MAILPIT_SMTP_PORT:-1026}:1025"
       - "${MAILPIT_UI_PORT:-8025}:8025"
+    volumes:
+      - mailpit_data:/data
     networks:
       - arisekms_network
 
@@ -98,3 +115,4 @@ volumes:
   arisekms_fe_node_modules:
   app_uploads:
   arisekms_pgsql_data:
+  mailpit_data:

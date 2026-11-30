@@ -149,7 +149,7 @@ column; URLs are the browser-facing ones and are `curl`-able from the host.
 | API | `app` | <http://localhost:3006/api/v1> | `curl -s http://localhost:3006/api/v1/health` → `{"status":"ok"}` |
 | API docs (development only) | `app` | <http://localhost:3006/api/v1/swagger> | opens in a browser; `404` in production |
 | Database | `pgsqldb` | `localhost:5436` from the host, `pgsqldb:5432` in Compose | `docker compose ps pgsqldb` → `healthy` |
-| Mail catcher (inbox) | `mailpit` | <http://localhost:8025> | `curl -s -o /dev/null -w '%{http_code}' http://localhost:8025` → `200` |
+| Mail catcher (inbox) | `mailpit` | <http://localhost:8025> | signs in as `dev` with `INBOX_PASSWORD`; the message list then loads |
 | DB browser | `adminer` | <http://localhost:8086> | opens in a browser |
 
 Host ports are overridable in `.env` (`APP_PORT`, `FRONTEND_PORT`,
@@ -157,8 +157,14 @@ Host ports are overridable in `.env` (`APP_PORT`, `FRONTEND_PORT`,
 change `APP_PUBLIC_URL` too if you move the frontend, or mailed links break.
 
 Reset and invite mail never leaves the machine: `MAIL_TRANSPORT=smtp` points at
-`mailpit` and every message is readable at <http://localhost:8025>. Set
-`MAIL_TRANSPORT=log` to get the link in `docker compose logs -f app` instead.
+`mailpit` and every message is readable at <http://localhost:8025>, signed in as
+`dev` with `INBOX_PASSWORD`. Set `MAIL_TRANSPORT=log` to get the link in
+`docker compose logs -f app` instead.
+
+Mailpit needs a password because Resend rejects `@example.com` recipients, so
+an `@example.com` address cannot be tested against Resend — Mailpit is the only
+inbox those accounts have. Both the password and the raised 1 MiB message limit
+exist so a real invite mail renders here.
 
 ## Prerequisites
 
