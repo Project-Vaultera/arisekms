@@ -19,8 +19,8 @@ jobs:
       DB_NAME: example_db
       DB_USER: root
       DB_PASS: example
-      # test/test-utils.ts connects to TEST_DB_HOST:5432 with root/example,
-      # so the compose DB must be published on host port 5432 (default is 5436).
+      # The database has to be published on the host port `DB_PORT` names;
+      # 5432 is only the compose default for other projects.
       PGSQL_HOST_PORT: 5432
       JWT_ACCESS_TOKEN_EXP_IN_SEC: 3600
       JWT_REFRESH_TOKEN_EXP_IN_SEC: 7200
@@ -30,16 +30,25 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      # First, so a stack that will not come up fails in seconds rather than
+      # after a full install and test run. Only the database is needed here.
+      - name: Start the test database
+        run: docker compose -f docker-compose.yml up -d --wait pgsqldb
+      - name: Check running containers
+        run: docker ps -a
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20.19.6
           cache: 'npm'
       - run: npm ci
+
       - name: Run unit tests
         run: npm test
-      - name: Build the docker compose stack
-        run: docker compose -f docker-compose.yml up -d --wait pgsqldb
-      - name: Check running containers
-        run: docker ps -a
       - name: Run e2e tests
         run: npm run test:e2e
+
+      - name: Container logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml logs --tail=100 pgsqldb

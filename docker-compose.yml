@@ -13,9 +13,11 @@ services:
       - app_uploads:/usr/src/app/uploads
     # env_file, not an explicit environment: list. A list silently drops every
     # variable it does not name (APP_PUBLIC_URL, MAIL_*), so reset links came
-    # out empty with no error. One source; compose<|place_holder_mm_span_0442|> overrides stay below.
+    # out empty with no error. One source; compose service overrides stay below.
+    # `required: false` so CI, which has no .env, can still validate and start.
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DB_HOST: pgsqldb
       MAIL_SMTP_HOST: ${MAIL_SMTP_HOST:-mailpit}
@@ -81,7 +83,9 @@ services:
     image: axllent/mailpit:latest
     # SMTP itself stays unauthenticated on the internal network; only the web UI
     # is protected, by generating /data/auth from INBOX_PASSWORD at start. Set by
-    # `docker compose` in the environment: Mailpit does not read `.env`.
+    # `docker compose` in the environment: Mailpit does not read `.env`. The
+    # fallback keeps a bare `docker compose up` (CI, or a missing line) working;
+    # `scripts/init-env.mjs` generates a real one.
     # The binary is invoked absolute because this image has no PATH entry for it.
     entrypoint:
       - sh
@@ -92,7 +96,7 @@ services:
         exec /mailpit --smtp-auth-accept-any --smtp-auth-allow-insecure --ui-auth-file=/data/auth "$$@"
     environment:
       MP_MAX_MESSAGE_SIZE: ${MP_MAX_MESSAGE_SIZE:-1048576}
-      INBOX_PASSWORD: ${INBOX_PASSWORD:?INBOX_PASSWORD must be set - run node scripts/init-env.mjs .env}
+      INBOX_PASSWORD: ${INBOX_PASSWORD:-dev-inbox-password}
     ports:
       - "${MAILPIT_SMTP_PORT:-1026}:1025"
       - "${MAILPIT_UI_PORT:-8025}:8025"
@@ -115,3 +119,4 @@ volumes:
   app_uploads:
   arisekms_pgsql_data:
   mailpit_data:
+
