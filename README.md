@@ -39,6 +39,10 @@ docker compose exec app npm run seed:dev
 curl -s http://localhost:3006/api/v1/health   # {"status":"ok"}
 ```
 
+Both helpers are npm scripts too, for the habit from other projects:
+`npm run setup` for the first line, `npm run dev [backend|frontend]` for the
+daily ones. They resolve to the same files, so `node_modules` is not needed.
+
 `scripts/setup.sh` is one time and safe to re-run. It only prepares `.env`: it
 copies `.env.example`, generates the JWT keypair, `DB_PASS`,
 `DEFAULT_ADMIN_USER_PASSWORD` and `INBOX_PASSWORD`, and points `APP_PUBLIC_URL`
@@ -64,7 +68,7 @@ scripts/dev.sh frontend     # frontend only
 
 `dev.sh` applies pending migrations on the backend path, so a pulled branch
 serves against the right schema. Arguments after the side go to Compose, e.g.
-`scripts/dev.sh backend --build`.
+`scripts/dev.sh backend --build`; they are equally accepted before the side.
 
 ### 0. What the script does, by hand
 
