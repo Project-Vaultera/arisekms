@@ -40,18 +40,19 @@ curl -s http://localhost:3006/api/v1/health   # {"status":"ok"}
 ```
 
 `scripts/setup.sh` is one time and safe to re-run. It only prepares `.env`: it
-copies `.env.example`, generates the JWT keypair, `DB_PASS` and
-`INBOX_PASSWORD`, and points `APP_PUBLIC_URL` at your frontend port. It never
-overwrites an existing `.env` and never changes an existing `DB_PASS`. Starting
-the stack is left to you so a broken boot is your command failing, not a
-script's.
+copies `.env.example`, generates the JWT keypair, `DB_PASS`,
+`DEFAULT_ADMIN_USER_PASSWORD` and `INBOX_PASSWORD`, and points `APP_PUBLIC_URL`
+at your frontend port. The JWT pair is reused on later runs, so tokens survive.
+It never overwrites an existing `.env` and never changes an existing
+`DB_PASS`. Starting the stack is left to you so a broken boot is your command
+failing, not a script's.
 
 `--wait` returns only once every container is healthy, so the next command
 cannot race the database.
 
 Sign in as `dev.secretariat` with the value of `DEFAULT_ADMIN_USER_PASSWORD`
-in `.env` — `Arise@2026` unless you changed it. The account lands on
-**`/approvals`**, the first screen with content on it.
+in `.env`. The template carries no default, so every checkout has its own.
+The account lands on **`/approvals`**, the first screen with content on it.
 
 Then, daily:
 
@@ -77,7 +78,8 @@ knowing about:
 | `.env` | the same, plus generated secrets | no |
 
 To do it by hand: `cp .env.example .env`, then `node scripts/init-env.mjs .env`
-(both JWT keys and `DB_PASS`), `docker compose up -d --wait`,
+(both JWT keys and `DB_PASS`; it does not set `DEFAULT_ADMIN_USER_PASSWORD`),
+`docker compose up -d --wait`,
 `docker compose exec app npm run migration:run`,
 `docker compose exec app npm run seed:dev`.
 

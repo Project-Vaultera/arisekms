@@ -25,6 +25,24 @@ fail() {
   exit 1
 }
 
+# Password for the account the seeders create. 24 alphanumeric characters:
+# enough class variety for the 6-100 / symbol rule, and no character any layer
+# between here and Postgres could mangle.
+new_password() {
+  node -e '
+    const c = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    const pick = () => {
+      const limit = 256 - (256 % c.length);
+      let b;
+      do {
+        b = require("node:crypto").randomBytes(1)[0];
+      } while (b >= limit);
+      return c[b % c.length];
+    };
+    process.stdout.write(Array.from({ length: 24 }, pick).join(""));
+  '
+}
+
 [ -f .env.example ] || fail '.env.example is missing from the checkout.'
 
 if [ -f .env ]; then
@@ -36,6 +54,15 @@ fi
 
 # Generated, never chosen by hand, and keeps anything already set.
 node scripts/init-env.mjs .env
+
+# The template carries no admin password, so a checkout has no shared default.
+# Fill it only while empty: the seeders create an account with whatever is
+# here, and re-running must not change a password that is already in use.
+if grep -qE '^DEFAULT_ADMIN_USER_PASSWORD=$' .env; then
+  sed -i.bak "s|^DEFAULT_ADMIN_USER_PASSWORD=.*$|DEFAULT_ADMIN_USER_PASSWORD=$(new_password)|" .env
+  rm -f .env.bak
+  echo 'setup: DEFAULT_ADMIN_USER_PASSWORD generated.'
+fi
 
 # APP_PUBLIC_URL must be the origin the browser opens. Keep it in step with a
 # non-default frontend port rather than trusting the template's default.
@@ -58,6 +85,7 @@ setup: .env is ready. Next, with Docker running:
 
   app        http://localhost:$port/login
   sign in    dev.secretariat, password is DEFAULT_ADMIN_USER_PASSWORD in .env
+             (`grep ^DEFAULT_ADMIN_USER_PASSWORD= .env`)
 
 Then scripts/dev.sh for daily work. Details in the README.
 
