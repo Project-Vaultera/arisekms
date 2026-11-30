@@ -9,29 +9,34 @@ tolerable.
 
 ## 1. Template values can reach a non-dev boot
 
-**What is wrong.** `.env.example` is copied wholesale by `scripts/setup.sh` and
-has carried a committed `DEFAULT_ADMIN_USER_PASSWORD` (`Arise@2026`). The
-seeders accept any 6-100 character value, so a staging or first production boot
-from the template yields a known password on a real account. Nothing notices.
-Emptying the template (done) only helps checkouts that run the script — a
-deploy that copies `.env.example` by hand still lands the template value, and a
-blank value is not itself a block, because `seed:dev`/`seed:roles` fall back to
-`Arise@2026` in code.
+**What is wrong.** A production image boots with whatever value of
+`DEFAULT_ADMIN_USER_PASSWORD` the deployment supplied, and nothing distinguishes
+a real password from the values this repository handed out. The committed one
+used to be `Arise@2026`; the template is now empty and `seed:dev` refuses a
+blank one, but the seeders still *fall back* to `Arise@2026` outside
+production (`seed:roles`) and the config schema only requires the key to be
+non-empty, so a staging or first production boot seeded without setup runs on a
+known password and no boot-time check notices. Emptying the template only helps
+checkouts that run `scripts/setup.sh`.
 
-**Where.** `src/shared/configs/module-options.ts` (Joi schema),
-`src/shared/configs/configuration.ts`, `src/seed-dev.ts` (`FALLBACK_PASSWORD`),
-`src/seed-roles.ts` (`DEV_PASSWORD`), `.env.example`.
+**Where.** `src/shared/configs/module-options.ts` (`DEFAULT_ADMIN_USER_PASSWORD`
+is `Joi.string().required()`), `src/shared/configs/configuration.ts`,
+`src/seed-roles.ts` (`DEV_PASSWORD`), `src/seed-demo.ts` (`DEMO_PASSWORD`),
+`.env.example`.
 
 **Fix.** Mark the template value, e.g. `DEFAULT_ADMIN_USER_PASSWORD=CHANGE_ME`.
-In the config schema, reject `CHANGE_ME` (and the seeders' own fallbacks) when
-`APP_ENV` is not `development`; the existing boot-time validation then fails by
-name, which is the behaviour `APP_PUBLIC_URL` already has. Keep the dev-time
-fallback so a fresh dev boot still works.
+In the config schema, reject `CHANGE_ME` **and** the seeders' fallbacks when
+`APP_ENV` is not `development` (staging included — it is publicly reachable);
+the existing boot-time validation then fails by name, which is what
+`APP_PUBLIC_URL` already does. Development still accepts anything non-empty.
+Keep `seed:roles`/`seed:demo`'s in-code fallbacks, since nothing generates those
+variables.
 
-**Verify.** Unit test in the config spec: `APP_ENV=production` + template value
-→ boot rejects, message names the variable. `APP_ENV=development` → accepted.
-`docker compose up` with `APP_ENV=production` and an untouched `.env` exits with
-that message.
+**Verify.** Config spec: `APP_ENV=production` (and `staging`) + `CHANGE_ME` or
+`Arise@2026` → boot rejects, message names the variable. `APP_ENV=development`
+with the same values → accepted. `docker compose up` with `APP_ENV=production`
+and an untouched `.env` exits with that message; the same with a generated value
+starts.
 
 ---
 
