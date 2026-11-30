@@ -18,7 +18,9 @@ NestJS REST API + React/Vite + PostgreSQL in Docker Compose, optimized for Ubunt
 
 ## New contributor
 
-Goal: from a clean machine to a signed-in app, with one script and nothing else.
+Goal: from a clean machine to a signed-in app. One script prepares the
+environment; the four commands after it start, migrate and seed, so each step
+stays visible.
 
 **Prerequisites, done by you once** (the script cannot install these):
 
@@ -31,12 +33,21 @@ Goal: from a clean machine to a signed-in app, with one script and nothing else.
 git clone https://github.com/Project-Vaultera/arisekms.git
 cd arisekms
 scripts/setup.sh
+docker compose up -d --wait
+docker compose exec app npm run migration:run
+docker compose exec app npm run seed:dev
+curl -s http://localhost:3006/api/v1/health   # {"status":"ok"}
 ```
 
-`scripts/setup.sh` is one time and safe to re-run. It creates `.env` from
-`.env.example`, generates the JWT keypair, `DB_PASS` and `INBOX_PASSWORD`,
-starts the stack, migrates, seeds one dev account and prints the URLs. It never
-overwrites an existing `.env` and never changes an existing `DB_PASS`.
+`scripts/setup.sh` is one time and safe to re-run. It only prepares `.env`: it
+copies `.env.example`, generates the JWT keypair, `DB_PASS` and
+`INBOX_PASSWORD`, and points `APP_PUBLIC_URL` at your frontend port. It never
+overwrites an existing `.env` and never changes an existing `DB_PASS`. Starting
+the stack is left to you so a broken boot is your command failing, not a
+script's.
+
+`--wait` returns only once every container is healthy, so the next command
+cannot race the database.
 
 Sign in as `dev.secretariat` with the value of `DEFAULT_ADMIN_USER_PASSWORD`
 in `.env` — `Arise@2026` unless you changed it. The account lands on
@@ -111,8 +122,8 @@ the password it was created with. Update an existing `.env` against
 
 ## First-run reference
 
-Scripts wrap all of this: `scripts/setup.sh` once, then `scripts/dev.sh`. The
-sections below are what the settings mean and the underlying commands.
+`scripts/setup.sh` prepares `.env`; `scripts/dev.sh` is the daily runner. The
+sections below explain the settings and the commands underneath them.
 
 ### 1. Environment
 
@@ -120,9 +131,9 @@ What each part of `.env` is for:
 
 - `.env.example` lists every variable the API reads on boot, commented with
   what it is and which process reads it.
-- `scripts/init-env.mjs .env` replaces the empty `JWT_*_BASE64` and `DB_PASS`
-  with generated values. It keeps an existing `DB_PASS`, because a Postgres
-  volume keeps the password it was created with.
+- `scripts/init-env.mjs .env` replaces the empty `JWT_*_BASE64`, `DB_PASS` and
+  `INBOX_PASSWORD` with generated values. It keeps existing ones, because a
+  Postgres volume keeps the password it was created with.
 - Nothing in `.env` is a secret worth protecting in development.
 
 Never commit `.env`. To change a host port, edit `.env`; to change the frontend

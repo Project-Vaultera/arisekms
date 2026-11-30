@@ -40,7 +40,7 @@ Never weaken auth, authz, validation, tenant scoping, or auditability to make a 
 
 ## 5. Commands (use only scripts that exist)
 
-Bootstrap is `scripts/setup.sh` (one time, idempotent), then `scripts/dev.sh [backend|frontend|all]`. Under them: `cp .env.example .env` → `node scripts/init-env.mjs .env` → `docker compose up -d --wait` → `docker compose exec app npm run migration:run` → `docker compose exec app npm run seed:dev`. A change to one must change the other.
+Bootstrap is `scripts/setup.sh` (one time, idempotent, prepares `.env` only) then `scripts/dev.sh [backend|frontend|all]`. Between them: `docker compose up -d --wait` → `docker compose exec app npm run migration:run` → `docker compose exec app npm run seed:dev`. A change to one must change the other.
 
 Backend (`package.json` at root):
 
