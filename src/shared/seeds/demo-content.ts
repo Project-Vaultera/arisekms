@@ -11,6 +11,8 @@ import { TicketStatus } from '../../ticket/entities/support-ticket.entity';
 // consumes these rows; nothing here touches the database.
 
 export const DEMO_WEEKS = 26;
+// Only reached if SEED_DEMO_PASSWORD is missing from .env, which .env.example
+// sets. It is also the it-admin password of last resort in `seed:demo`.
 export const DEMO_PASSWORD = 'DemoPass123!';
 
 export const DEMO_USERS = [

@@ -73,22 +73,24 @@ export function assertSeedingAllowed(
 }
 
 /**
- * An explicitly supplied environment password wins. A *blank* value is a common
- * mistake — the template ships the variable with nothing after `=` — and it used
- * to be indistinguishable from unset.
+ * The environment password wins, blank or not. Unset/blank only falls back when
+ * `fallbackOnBlank` is true — which is *not* the default.
  *
- * When it is blank outside production, only `DEFAULT_ADMIN_USER_PASSWORD` is
- * filled outside the seeders' reach (`scripts/setup.sh` generates it), so that
- * one refuses and names its generator. `SEED_ROLES_PASSWORD` and
- * `SEED_DEMO_PASSWORD` have no generator, so they still fall back to their
- * documented development default. Production refuses a blank or a missing value
- * for all three.
+ * Outside production, extra environment names may be read in order before the
+ * fallback (`alsoEnv`), for a script that has a second source of truth for the
+ * value. `seed:demo` reads `DEFAULT_ADMIN_USER_PASSWORD` that way, because the
+ * it-admin account it guarantees is created with it.
+ *
+ * Production refuses a blank or missing value for all three.
  */
 export function resolveSeedPassword(
   passwordEnvVar: string,
   devFallback: string,
   env: NodeJS.ProcessEnv = process.env,
-  fallbackOnBlank = true,
+  {
+    fallbackOnBlank = false,
+    alsoEnv = [],
+  }: { fallbackOnBlank?: boolean; alsoEnv?: string[] } = {},
 ): string {
   const provided = read(env, passwordEnvVar);
   if (provided) {
@@ -99,15 +101,27 @@ export function resolveSeedPassword(
       `${passwordEnvVar} must be set when APP_ENV=production.`,
     );
   }
+
+  for (const key of alsoEnv) {
+    const alternate = read(env, key);
+    if (alternate) {
+      return alternate;
+    }
+  }
+
   if (fallbackOnBlank) {
     return devFallback;
   }
   throw new SeedingRefusedError(
     `${passwordEnvVar} is set but empty in .env.\n` +
-      'Run `npm run setup` first: it generates one. Entering the generated value by\n' +
-      'hand is the same thing, and nothing else fills this variable.',
+      (passwordEnvVar === ADMIN_PASSWORD_ENV
+        ? 'Run `npm run setup` first: it generates one.\n'
+        : 'Copy the line from .env.example, or enter your own.\n'),
   );
 }
+
+// The one variable scripts/setup.sh generates, so the refusal can name it.
+const ADMIN_PASSWORD_ENV = 'DEFAULT_ADMIN_USER_PASSWORD';
 
 /**
  * `SEED_ROLES_ONLY="arisemember, ariseanalyst"` -> `['arisemember',

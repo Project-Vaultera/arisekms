@@ -188,19 +188,22 @@ Single role per user (`CreateUserInput.roles` / `UpdateUserInput.roles` accept e
 docker compose exec app npm run seed:roles   # idempotent; resets these passwords on every run
 ```
 
-| Username | Role | Password |
-|---|---|---|
-| `ariseitadmin` | Arise IT Admin | `Arise@2026` |
-| `arisesecretariat` | Arise Secretariat | `Arise@2026` |
-| `arisemember` | Arise Member | `Arise@2026` |
-| `ariseanalyst` | Arise Data Analyst | `Arise@2026` |
+| Username | Role |
+|---|---|
+| `ariseitadmin` | Arise IT Admin |
+| `arisesecretariat` | Arise Secretariat |
+| `arisemember` | Arise Member |
+| `ariseanalyst` | Arise Data Analyst |
+
+All four take the password in `SEED_ROLES_PASSWORD`, `Arise@2026` from
+`.env.example`. `seed:roles` refuses while that is empty.
 
 On production run `npm run seed:roles:prod` instead. It needs
 `SEED_ALLOW_PRODUCTION=1` and `SEED_ROLES_PASSWORD` (>= 12 chars), and
 `SEED_ROLES_ONLY=arisemember,ariseanalyst` narrows the run to those accounts —
 see [`docs/specs/production-seeding.md`](docs/specs/production-seeding.md).
 
-Demo content accounts (from `seed:demo`, §5): `demo.member.1`–`71`, password `DemoPass123!` (eleven inactive). Default admin: `it-admin` / `DEFAULT_ADMIN_USER_PASSWORD`.
+Demo content accounts (from `seed:demo`, §5): `demo.member.1`–`71`, password `SEED_DEMO_PASSWORD` (eleven inactive). Default admin: `it-admin` / `DEFAULT_ADMIN_USER_PASSWORD`.
 
 ### 5. Seed demo dashboard data (optional)
 
@@ -208,11 +211,15 @@ Demo content accounts (from `seed:demo`, §5): `demo.member.1`–`71`, password 
 docker compose exec app npm run seed:demo
 ```
 
-Creates 71 demo members (`demo.member.1`–`71`, password `DemoPass123!`, eleven inactive), 70 demo companies, ~40 reports across the last 26 weeks, ~30 certificates, and 12 knowledge docs with backdated timestamps so the dashboard charts, timeline, and recent activity have content. Staff see everything; members only see their own company's submissions (server-enforced). Re-running converges: accounts, companies, activities and tickets are matched by username/name/title/subject, and the once-only content is skipped after a completed run — an interrupted run retries it.
+Creates 71 demo members (`demo.member.1`–`71`, password `SEED_DEMO_PASSWORD`, eleven inactive), 70 demo companies, ~40 reports across the last 26 weeks, ~30 certificates, and 12 knowledge docs with backdated timestamps so the dashboard charts, timeline, and recent activity have content. Staff see everything; members only see their own company's submissions (server-enforced). Re-running converges: accounts, companies, activities and tickets are matched by username/name/title/subject, and the once-only content is skipped after a completed run — an interrupted run retries it.
 
 On production use `npm run seed:demo:prod` with `SEED_ALLOW_PRODUCTION=1` and
-`SEED_DEMO_PASSWORD`; the development password is never used on a live
-deployment. To wipe (orphan files under `./uploads` are harmless in dev):
+`SEED_DEMO_PASSWORD`; `.env.example` gives both `Arise@2026` and `DemoPass123!`,
+which a live deployment should change. Both scripts refuse while their password
+variable is empty. `it-admin` is created with `DEFAULT_ADMIN_USER_PASSWORD`, so
+`seed:demo` needs `npm run setup` to have run.
+
+To wipe (orphan files under `./uploads` are harmless in dev):
 
 ```sql
 DELETE FROM users WHERE username LIKE 'demo.member.%';  -- cascades their reports + certificates

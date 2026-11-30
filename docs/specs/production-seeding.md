@@ -61,18 +61,20 @@ Out:
 1. `SEED_ALLOW_PRODUCTION=1` — deliberate intent (`true`/`yes` are rejected);
 2. the seeder's own password variable, at least 12 characters:
 
-   | Seeder | Password variable | Dev default |
+   | Seeder | Password variable | Default in `.env.example` |
    | --- | --- | --- |
    | `seed:roles` | `SEED_ROLES_PASSWORD` | `Arise@2026` |
    | `seed:demo` | `SEED_DEMO_PASSWORD` | `DemoPass123!` |
 
-The development default is never used in production: a missing password is a
-refusal, not a silent fallback. Outside production nothing changes — the
-defaults still apply, so `npm run seed:demo` in development behaves exactly as
-before.
+The password is a `.env` setting, not a code fallback: `.env.example` supplies
+the value and the seeders read it. Production never accepts a missing password,
+and refuses one shorter than 12 characters. Outside production the same
+refusal applies when the line is blank or absent, so a `.env` copied from an
+older template must gain the variable before the seeder runs.
 
 `staging` is outside the gate entirely: `seed:all:prod` there runs with no flag
-and falls back to `Arise@2026` / `DemoPass123!`. That is the point of the
+and uses whatever `.env` carries, `Arise@2026` / `DemoPass123!` from the
+template unless changed. That is the point of the
 environment — one command, no ceremony — and the cost is that a staging box is
 still publicly reachable with committed passwords.
 
@@ -86,7 +88,8 @@ docker compose --env-file .env.production -f docker-compose.prod.yml \
 ```
 
 Password sources are reported, never the password: `Password source:
-SEED_DEMO_PASSWORD` versus `development default`.
+SEED_DEMO_PASSWORD` versus the development default, which now only means the
+value `.env.example` carries.
 
 ## Contract
 
@@ -126,7 +129,8 @@ plus a summary, without the password.
 - …with `SEED_ALLOW_PRODUCTION=1` and no `SEED_DEMO_PASSWORD` → names the variable.
 - …with a valid password → seeded.
 - The same three cases for `seed:roles:prod`.
-- `npm run seed:demo` in development → identical behaviour and defaults.
+- `npm run seed:demo` in development with `SEED_DEMO_PASSWORD` set → seeded.
+- …in development with `SEED_DEMO_PASSWORD` blank → refusal naming the variable.
 - `SEED_ROLES_ONLY=arisemember,ariseanalyst npm run seed:roles:prod` creates or
   resets exactly those two.
 - Gate unit tests pass; `npm run build` succeeds; `npm test` passes.

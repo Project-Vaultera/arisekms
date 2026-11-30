@@ -37,7 +37,7 @@ No SQL injection (parameterized `$1` / ORM), no committed `.env` (only `.env.exa
 - Fix: require `tokenVersion` claim (reject if missing) after backfilling column; keep disabled-check as-is.
 
 ### H4 — Known default credentials in repo + seed script
-- `src/seed-roles.ts:9` (`PASSWORD='Arise@2026'`), `:66-71` resets password+role on every run; usernames `ariseitadmin/arisesecretariat/arisemember/ariseanalyst` documented in `AGENTS.md`; `/.env.example:49` commits same password.
+- `src/seed-roles.ts:9` (`PASSWORD='Arise@2026'`), `:66-71` resets password+role on every run; usernames `ariseitadmin/arisesecretariat/arisemember/ariseanalyst` documented in `AGENTS.md`; `.env.example` carries the same value in `SEED_ROLES_PASSWORD`, and `src/seed-roles.ts` falls back to it only if the line is missing.
 - Fix: no production `seed:roles`; fail closed when `NODE_ENV=production`; generate random password per env, print once; remove real password from template/docs.
 
 ### H5 — Swagger + Adminer + plaintext HTTP exposed
@@ -80,7 +80,7 @@ No SQL injection (parameterized `$1` / ORM), no committed `.env` (only `.env.exa
 
 ### M8 — Write paths skip the company check reads enforce; seed/CLI prod guards missing
 - `ticket.service.ts:108-141` (update), `:143-158` (delete), `certificate.service.ts:150-174,176-191`, `report.service.ts:122-147,149-165`, `activity.service.ts:113-134,136-145` omit `assertCompanyAccess()` that their read paths call. Safe today only because member ACLs restrict to `isAuthor`/no-write — any future company-wide triage grant silently becomes cross-company write. Add the assert to update/delete.
-- `src/seed-demo.ts:77-80` refuses `APP_ENV=production` (good) but `src/seed-roles.ts:43-79` has no env guard and *resets* passwords/roles (`:66-72`); `src/cli.ts:10-38` creates `it-admin` from `DEFAULT_ADMIN_USER_PASSWORD` with no confirmation; `src/shared/seeds/demo-content.ts:12` (`DEMO_PASSWORD='DemoPass123!'`, 71 users) + `seed-demo.ts:132-133` logs it; `configuration.ts:29` falls back to `AdminPass123!`. Fix per H4 + guard every seed/CLI path.
+- `src/seed-demo.ts:77-80` refuses `APP_ENV=production` (good) but `src/seed-roles.ts:43-79` has no env guard and *resets* passwords/roles (`:66-72`); `src/cli.ts:10-38` creates `it-admin` from `DEFAULT_ADMIN_USER_PASSWORD` with no confirmation; `src/shared/seeds/demo-content.ts:16` (`DEMO_PASSWORD='DemoPass123!'`, 71 users), also in `.env.example`; `seed-demo.ts` reports the source and no longer invents an `AdminPass123!` for `it-admin`. Fix per H4 + guard every seed/CLI path.
 
 ## Low / hardening
 

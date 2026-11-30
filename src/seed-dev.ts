@@ -34,7 +34,7 @@ export async function seedDev(users: {
   createUser: UserService['createUser'];
 }): Promise<void> {
   // Resolved first, so a blank password fails before any work.
-  const password = resolveSeedPassword(PASSWORD_ENV, '', process.env, false);
+  const password = resolveSeedPassword(PASSWORD_ENV, '', process.env);
 
   const ctx = new RequestContext();
   ctx.requestID = 'seed-dev';
@@ -61,7 +61,7 @@ async function main() {
   // builds the config module, whose Joi schema rejects a blank value: a static
   // import surfaces the Joi dump at import time and never reaches this.
   try {
-    resolveSeedPassword(PASSWORD_ENV, '', process.env, false);
+    resolveSeedPassword(PASSWORD_ENV, '', process.env);
   } catch (error) {
     if (handleSeedRefusal(error)) {
       return;
@@ -80,9 +80,11 @@ async function main() {
   }
 }
 
-// No `require.main === module` guard: ts-node compiles through --transpile-only,
-// where the comparison does not match and the script would silently do nothing.
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+// Skipped when the spec imports this file: the spec would otherwise run the real
+// bootstrap and hit `process.exit` from Nest's teardown.
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

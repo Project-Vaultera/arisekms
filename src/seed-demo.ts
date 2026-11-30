@@ -1,4 +1,3 @@
-import { ConfigService } from '@nestjs/config';
 import { NestApplicationContext, NestFactory } from '@nestjs/core';
 import { DataSource, Repository } from 'typeorm';
 
@@ -43,7 +42,9 @@ import { UserService } from './user/services/user.service';
 
 const SEED_NAME = 'seed:demo';
 const PASSWORD_ENV = 'SEED_DEMO_PASSWORD';
-// DEMO_PASSWORD is the development default only. Production requires
+const ADMIN_PASSWORD_ENV = 'DEFAULT_ADMIN_USER_PASSWORD';
+// DEMO_PASSWORD is the development default only, and only reached with
+// fallbackOnBlank — see resolveSeedPassword. Production requires
 // SEED_DEMO_PASSWORD — see docs/specs/production-seeding.md.
 
 // Minimal valid one-page PDF generated in code (no binary fixtures).
@@ -111,10 +112,19 @@ async function run(app: NestApplicationContext) {
     }
     throw error;
   }
-  const demoPassword = resolveSeedPassword(PASSWORD_ENV, DEMO_PASSWORD);
+  // No development fallback: the value comes from .env (scripts/setup.sh writes
+// it). Blank refuses with the fix rather than seeding a known password.
+const demoPassword = resolveSeedPassword(PASSWORD_ENV, DEMO_PASSWORD);
+  // The it-admin account this script guarantees is created with the admin
+  // password, falling back to the demo one only if that is somehow absent.
+  const adminPassword = resolveSeedPassword(
+    ADMIN_PASSWORD_ENV,
+    demoPassword,
+    process.env,
+    { fallbackOnBlank: true, alsoEnv: [PASSWORD_ENV] },
+  );
   try {
 
-    const config = app.get(ConfigService);
     const users = app.get(UserService);
       const reports = app.get(ReportService);
       const certificates = app.get(CertificateService);
@@ -126,16 +136,15 @@ async function run(app: NestApplicationContext) {
 
       let admin = await users.findByUsername(ctx, 'it-admin');
       if (!admin) {
-        const fallback = config.get<string>('defaultAdminUserPassword') ?? 'AdminPass123!';
         admin = await users.createUser(ctx, {
           name: 'IT Admin User',
           username: 'it-admin',
-          password: fallback,
+          password: adminPassword,
           roles: [ROLE.ARISE_IT_ADMIN],
           isAccountDisabled: false,
           email: 'it-admin@example.com',
         });
-        console.log('Created fallback it-admin account.');
+        console.log('Created the it-admin account.');
       }
       const adminCtx = actorCtx({ id: admin.id, username: admin.username, roles: admin.roles });
 
@@ -176,14 +185,6 @@ async function run(app: NestApplicationContext) {
         );
       }
 
-      const markerCompany = await companyRepository.findOne({
-        where: { name: DEMO_COMPANY_MEMBERS[0].name },
-      });
-      if (!markerCompany) {
-        throw new Error(
-          `Missing marker company "${DEMO_COMPANY_MEMBERS[0].name}".`,
-        );
-      }
       // Companies go first: reports and activities are member-authored and the
       // services reject an author whose company is not approved yet.
       await seedCompaniesAndActivities(app, ctx, {
@@ -193,16 +194,38 @@ async function run(app: NestApplicationContext) {
         adminCtx,
       });
 
+      // Read only now that the companies block has written the marker (it is
+      // created there), and gate on its join date, not on the "any demo user
+      // exists" state a failed attempt already satisfies.
+      const markerCompany = await companyRepository.findOne({
+        where: { name: DEMO_COMPANY_MEMBERS[0].name },
+      });
+      if (!markerCompany) {
+        throw new Error(
+          `Missing marker company "${DEMO_COMPANY_MEMBERS[0].name}".`,
+        );
+      }
+
       // Content is keyed off the marker company's join date: stamping it "now"
       // is the only way it reads as today, because the planner never yields
-      // today (`daysAgoToDate` floors at 5 days). Read only after the companies
-      // block has rewritten it — and gate on that, not on the first demo *user*
+      // today (`daysAgoToDate` floors at 5 days). Read after the companies block
+      // has rewritten it — and gate on that, not on the first demo *user*
       // existing, which a failed attempt already satisfies.
       {
         const markerAfter = await companyRepository.findOne({
           where: { id: markerCompany.id },
         });
-        if (markerAfter && isToday(markerAfter.createdAt)) {
+        // Closed only once *every* family exists: the marker date alone is not
+        // enough, because a company created in this same run already carries
+        // today's date and would otherwise skip the content it was just made for.
+        const contentDone =
+          markerAfter !== null &&
+          markerAfter !== undefined &&
+          isToday(markerAfter.createdAt) &&
+          (await dataSource.getRepository(Report).count()) > 0 &&
+          (await dataSource.getRepository(Certificate).count()) > 0 &&
+          (await dataSource.getRepository(KnowledgeDocument).count()) > 0;
+        if (contentDone) {
           console.log(
             'Demo content already seeded; skipping reports, certificates and knowledge.',
           );

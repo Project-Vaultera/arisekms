@@ -293,8 +293,12 @@ docker compose --env-file .env.production -f docker-compose.prod.yml \
 
 That creates `it-admin`, the four POV accounts (`ariseitadmin`,
 `arisesecretariat`, `arisemember`, `ariseanalyst`), the 71 `demo.member.*`
-accounts and the demo content. Passwords fall back to the committed development
-defaults: `Arise@2026` for the POV accounts, `DemoPass123!` for the members.
+accounts and the demo content. Every password comes from the env file:
+`SEED_ROLES_PASSWORD` for the POV accounts, `SEED_DEMO_PASSWORD` for the members,
+`DEFAULT_ADMIN_USER_PASSWORD` for `it-admin`. The lines below carry the template
+values; a live deployment should change them, and the seeders refuse while any
+is empty.
+
 Swagger stays off in staging — the app only mounts it for
 `development`/`test`.
 
@@ -305,6 +309,7 @@ Swagger stays off in staging — the app only mounts it for
 SEED_ALLOW_PRODUCTION=1
 SEED_DEMO_PASSWORD=choose_at_least_12_chars
 SEED_ROLES_PASSWORD=choose_at_least_12_chars
+DEFAULT_ADMIN_USER_PASSWORD=choose_at_least_12_chars
 ```
 
 ```bash
@@ -328,7 +333,7 @@ and [`docs/adr/0001-staging-environment-and-full-seeding.md`](adr/0001-staging-e
 Two behaviours worth knowing before re-running:
 
 - `seed:roles` **resets** the POV passwords on every run, so a reseed puts them
-  back to `Arise@2026` (or `SEED_ROLES_PASSWORD`).
+  back to `SEED_ROLES_PASSWORD`.
 - `seed:demo` only creates **missing** accounts. Editing `SEED_DEMO_PASSWORD`
   and re-running does not change the password of an existing member.
 

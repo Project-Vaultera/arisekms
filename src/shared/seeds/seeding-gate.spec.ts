@@ -47,7 +47,9 @@ describe('seeding gate', () => {
         assertSeedingAllowed('seed:demo', PASSWORD_ENV, { APP_ENV: 'staging' }),
       ).not.toThrow();
       expect(
-        resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, { APP_ENV: 'staging' }),
+        resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, { APP_ENV: 'staging' }, {
+          fallbackOnBlank: true,
+        }),
       ).toBe(DEV_PASSWORD);
     });
 
@@ -118,10 +120,12 @@ describe('seeding gate', () => {
       ).toBe('from-env');
     });
 
-    it('falls back to the development default outside production', () => {
-      expect(resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, {})).toBe(
-        DEV_PASSWORD,
-      );
+    it('falls back to the development default outside production, when asked', () => {
+      expect(
+        resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, {}, {
+          fallbackOnBlank: true,
+        }),
+      ).toBe(DEV_PASSWORD);
     });
 
     it('never falls back in production', () => {
@@ -130,30 +134,44 @@ describe('seeding gate', () => {
       ).toThrow(SeedingRefusedError);
     });
 
-    it('treats a blank value as blank, not as unset', () => {
-      expect(
-        resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, { [PASSWORD_ENV]: '  ' }),
-      ).toBe(DEV_PASSWORD);
+    it('refuses a blank value by default, pointing at the template', () => {
+      expect(() =>
+        resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, { [PASSWORD_ENV]: '' }),
+      ).toThrow(/\.env\.example/);
     });
 
-    it('refuses a blank value when told not to fall back, naming the fix', () => {
+    it('names setup instead for the variable setup generates', () => {
       expect(() =>
-        resolveSeedPassword(
-          PASSWORD_ENV,
-          DEV_PASSWORD,
-          { [PASSWORD_ENV]: '' },
-          false,
-        ),
+        resolveSeedPassword('DEFAULT_ADMIN_USER_PASSWORD', '', {
+          DEFAULT_ADMIN_USER_PASSWORD: '',
+        }),
       ).toThrow(/npm run setup/);
     });
 
+    it('falls back only when asked to', () => {
+      expect(
+        resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, { [PASSWORD_ENV]: '  ' }, {
+          fallbackOnBlank: true,
+        }),
+      ).toBe(DEV_PASSWORD);
+    });
+
+    it('reads an alternate variable before the fallback', () => {
+      expect(
+        resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, {
+          OTHER_PASSWORD: ' from-other ',
+        }, { fallbackOnBlank: true, alsoEnv: ['OTHER_PASSWORD'] }),
+      ).toBe('from-other');
+    });
+
     it('still refuses a blank value in production whatever the fallback flag', () => {
-      expect(() =>
-        resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, prodEnv(), false),
-      ).toThrow(/APP_ENV=production/);
-      expect(() =>
-        resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, prodEnv(), true),
-      ).toThrow(SeedingRefusedError);
+      for (const fallbackOnBlank of [false, true]) {
+        expect(() =>
+          resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, prodEnv(), {
+            fallbackOnBlank,
+          }),
+        ).toThrow(/APP_ENV=production/);
+      }
     });
   });
 

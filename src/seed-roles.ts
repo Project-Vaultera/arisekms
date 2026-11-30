@@ -14,7 +14,8 @@ import { UserService } from './user/services/user.service';
 
 const SEED_NAME = 'seed:roles';
 const PASSWORD_ENV = 'SEED_ROLES_PASSWORD';
-// Development default only. Production requires SEED_ROLES_PASSWORD — see
+// Unused once SEED_ROLES_PASSWORD is set in .env, which .env.example does.
+// Production requires SEED_ROLES_PASSWORD — see
 // docs/specs/production-seeding.md.
 const DEV_PASSWORD = 'Arise@2026';
 
@@ -84,7 +85,7 @@ async function bootstrap() {
     throw error;
   }
 
-  const password = resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD);
+  const password = resolveSeedPassword(PASSWORD_ENV, DEV_PASSWORD, process.env);
   const seeds = selectSeeds();
   if (!seeds) {
     return;
