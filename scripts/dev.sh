@@ -6,39 +6,45 @@
 #   scripts/dev.sh frontend   frontend only
 #
 # Extra arguments go to docker compose, e.g. `scripts/dev.sh backend --build`.
-#
-# Extra arguments go to docker compose, e.g. `scripts/dev.sh backend --build`.
+# Flags may come before or after the side: `--build`, `--force-recreate` and
+# `-V`/`--verbose` are forwarded to `docker compose up`.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 usage() {
   echo 'usage: scripts/dev.sh [backend|frontend|all]' >&2
-  exit "$1"
+  exit "${1:-2}"
 }
 
-case "${1:-all}" in
-  all)
-    services=()
-    side=all
-    ;;
-  backend)
-    services=(app pgsqldb mailpit)
-    side=backend
-    ;;
-  frontend)
-    services=(frontend)
-    side=frontend
-    ;;
-  -h | --help)
-    usage 0
-    ;;
+forward=()
+args=()
+for arg in "$@"; do
+  case "$arg" in
+    -h | --help) usage 0 ;;
+    --build | --force-recreate | -V | --verbose) forward+=("$arg") ;;
+    -*) # not a flag this script knows
+      echo "dev: unknown option: $arg" >&2
+      usage
+      ;;
+    *) args+=("$arg") ;;
+  esac
+done
+
+side="${args[0]:-all}"
+case "$side" in
+  all) services=() ;;
+  backend) services=(app pgsqldb mailpit) ;;
+  frontend) services=(frontend) ;;
   *)
-    echo "dev: unknown side: $1" >&2
-    usage 2
+    echo "dev: unknown side: $side" >&2
+    usage
     ;;
 esac
-shift || true
+if [ "${#args[@]}" -gt 1 ]; then
+  echo "dev: only one side, got: ${args[*]}" >&2
+  usage
+fi
 
 command -v docker >/dev/null 2>&1 ||
   { echo 'dev: docker is not installed or not on PATH.' >&2; exit 1; }
@@ -59,6 +65,17 @@ docker info >/dev/null 2>&1 ||
 # migration runs against a database that is up.
 if [ "$side" = backend ]; then
   docker compose up -d --wait pgsqldb
+  # The app container must exist before `exec`. Compose lists a stopped one in
+  # `ps -a`, so bring it up when it is missing *or* not running, and wait: an
+  # allocator still booting is what made `exec` fail on a stopped container
+  # with "service app is not running".
+  state="$(docker compose ps -a --format '{{.Service}} {{.State}}' 2>/dev/null | awk '$1 == "app" { print $2 }')"
+  if [ -z "$state" ]; then
+    docker compose up -d app
+  elif [ "$state" != running ]; then
+    docker compose start app
+  fi
+  docker compose up -d --wait app
   if docker compose exec -T app npm run migration:run; then
     docker compose up -d --wait app
   else
@@ -73,4 +90,4 @@ fi
 extra=()
  [ "$side" = frontend ] && extra+=(--no-deps)
 
-exec docker compose up --wait "${services[@]}" "${extra[@]}" "$@"
+exec docker compose up --wait "${services[@]}" "${extra[@]}" "${forward[@]}"
