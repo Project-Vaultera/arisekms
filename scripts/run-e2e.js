@@ -8,7 +8,14 @@ const { spawnSync } = require('child_process');
 const created = spawnSync('docker', ['compose', 'exec', '-T', 'app', 'node', 'scripts/ci-create-database.js'], {
   stdio: 'inherit',
 });
-if (created.status !== 0) process.exit(created.status ?? 1);
+
+// Without the stack, the database step fails with a message of its own; say so
+// rather than letting the suites fail on a missing schema.
+if (created.error || created.status !== 0) {
+  console.error(created.error ? `docker could not run: ${created.error.message}` : 'the application database is not ready');
+  console.error('start the stack first: docker compose up -d --wait');
+  process.exit(created.status || 1);
+}
 
 const jest = spawnSync('npx', ['jest', '--config', './test/jest-e2e.json', '--runInBand', ...process.argv.slice(2)], {
   stdio: 'inherit',
