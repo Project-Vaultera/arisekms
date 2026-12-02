@@ -6,7 +6,7 @@ and obtains/renews TLS certificates automatically.
 
 ```text
 Internet ──80/443──▶ Caddy (web)
-                      ├─ /api/*, /swagger*  ──▶ app:3006 (NestJS)
+                      ├─ /api/*, /api/v1/swagger*  ──▶ app:3006 (NestJS)
                       └─ everything else    ──▶ /srv (Vite build, SPA fallback)
                                                 app ──▶ pgsqldb:5432
 ```
@@ -48,12 +48,12 @@ be handed over or rebuilt.
 
 | Item | Value |
 | --- | --- |
-| Provider / region | AWS Lightsail, `ap-southeast-1` |
-| Public IPv4 | `13.212.91.118` |
+| Provider / region | AWS Lightsail, `ap-southeast-1`, 0.5 GB bundle |
+| Public IPv4 | `47.131.221.85` — attached **static** IP (was ephemeral `13.212.91.118`) |
 | Public IPv6 | `2406:da18:7bf:6200:a719:77d8:2206:f9d3` |
 | OS | Ubuntu 24.04.5 LTS |
 | Size | 2 vCPU, 412 MiB RAM, 19 GB disk |
-| SSH | `ssh ubuntu@13.212.91.118` — key-based, passwordless `sudo` |
+| SSH | `ssh ubuntu@47.131.221.85` — key-based, passwordless `sudo` |
 | Checkout | `/opt/arisekms` |
 | Domain | `arisekms.vaulteralabs.com` |
 | ACME email | `info@vaulteralabs.com` |
@@ -62,14 +62,124 @@ Already applied:
 
 - 2 GB swap at `/swapfile`, persisted in `/etc/fstab`.
 - UFW enabled, allowing inbound `22`, `80`, `443` TCP and `443` UDP only.
+- `ubuntu` added to the `docker` group, so deploys and backups do not need `sudo`.
+  **This one bites:** until the group is applied, `docker compose pull` fails with
+  `permission denied ... unix:///var/run/docker.sock`, and the SSH deploy job
+  fails even though the app images built fine.
 - Repository cloned to `/opt/arisekms` (HTTPS, read-only, no credentials on the
-  host).
+  host) on branch `main`.
 - `.env.production` written in `/opt/arisekms`, mode `600`, with freshly
   generated `DB_PASS`, JWT key pair, and `DEFAULT_ADMIN_USER_PASSWORD`.
 - A dedicated ed25519 deploy keypair for CI, stored in the repository secrets
   below — the operator's own SSH key is not used by the workflow.
 - Repository secrets set: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`,
   `SSH_KNOWN_HOSTS`, `DEPLOY_PATH`.
+- Daily database backup in `ubuntu`'s crontab at 03:15 UTC, writing
+  `/opt/arisekms/backups` and logging to `/var/log/arisekms-backup.log`.
+- Docker log rotation at the daemon level (`/etc/docker/daemon.json`,
+  `json-file`, 10 MB × 3). Caddy logs every request to stdout, so unbounded
+  `json-file` growth would eventually fill a 19 GB disk. The setting applies to
+  **newly created** containers, so apply it and then recreate the stack:
+  `docker compose ... up -d --force-recreate`.
+- Initial admin user created: `it-admin`, password from
+  `DEFAULT_ADMIN_USER_PASSWORD` in `.env.production`. Change it after first login
+  and store it in the team password manager — it is not recorded anywhere else.
+  The CLI seeds `it-admin@example.com` as the email; replace it via `PATCH
+  /users/me` after the first login.
+
+The first rollout (merged PR #15) verified: all 16 migrations applied at startup,
+`app`, `pgsqldb`, and `web` reached `healthy`, `/api/v1/health` returned `200`,
+and `deploy/backup.sh` produced a restorable `pg_dump` on the first run.
+
+Attaching the static IP reassigned the public address (`13.212.91.118` →
+`47.131.221.85`) but the host keys were unchanged, confirming the same instance.
+After such a change, update `SSH_HOST` **and** regenerate `SSH_KNOWN_HOSTS` —
+the secret is keyed by address, so a stale value fails the deploy.
+
+### Verified live
+
+TLS was issued on the first attempt once the DNS record became DNS-only, and the
+site serves end to end.
+
+| Check | Result |
+| --- | --- |
+| `GET /api/v1/health` | `200 {"status":"ok"}` |
+| `GET /` | `200 text/html` with HSTS, `nosniff`, `DENY`, `no-referrer` |
+| `GET /admin-approvals` | `200` — SPA fallback resolves client-side routes |
+| `GET http://…` | `308` to `https://…` |
+| Certificate | Let's Encrypt `YE1`, `arisekms.vaulteralabs.com`, 24 Nov 2026 → 22 Feb 2027 |
+| `POST /api/v1/auth/login` | `200` with an access token |
+| `GET /api/v1/users/me` without a token | `401` |
+| `GET /api/v1/swagger` | `404` — the schema is developer surface and is only mounted with `APP_ENV=development` |
+
+### Swagger and the auth throttle
+
+**The schema is not public.** `src/main.ts` only mounts Swagger when `APP_ENV` is
+`development` or `test`, so production 404s `/api/v1/swagger`. The Caddy block
+forwarding that path is kept (ordered before `/api/*`, because `handle` is
+first-match) so flipping `APP_ENV=development` publishes it again without a
+Caddy edit. It is a redeploy either way; the schema enumerates every endpoint,
+payload and error shape.
+
+`login` and `register` are throttled per client. The real client IP is the
+**right-most** `X-Forwarded-For` hop, which is the peer the last proxy appended —
+the left-most values are caller-supplied and trivially rotated. Three rules
+apply, narrowest first so one client cannot starve another:
+
+| Rule | Default | Purpose |
+| --- | --- | --- |
+| `(ip, username)` | 10 / minute | guessing one account |
+| `username` | 20 / 5 minutes | spreading a guess across addresses |
+| `ip` | 30 / minute | unauthenticated floods |
+| `ip` (register) | 20 / hour | signup spam |
+
+A `429` carries `Retry-After`. An address that exhausts its IP budget is widened
+to its `/24` (or `/48` for IPv6) until the window ends, so a neighbour inherits
+the limit instead of walking straight through the exhausted allowance.
+
+```bash
+APP_THROTTLE_ENABLED=0        # off entirely
+APP_TRUST_PROXY_HEADERS=0     # direct connections only, ignore the header
+APP_TRUSTED_PROXY_HOPS=1      # proxies appending to X-Forwarded-For
+```
+
+`APP_TRUSTED_PROXY_HOPS` counts the proxies in front of the app that append to
+`X-Forwarded-For`: `1` for Caddy or a bare ALB, `2` when a CDN in front of the
+load balancer appends too. Count too few and every caller collapses onto the
+CDN's address, sharing one budget; count too many and a caller-supplied value
+gets trusted. A header shorter than the configured depth is ignored, so a
+directly-connected client cannot spoof its way in.
+
+`POST /api/v1/auth/refresh-token` is deliberately **not** throttled: it carries
+no username and fires on every access-token expiry, so it would spend the login
+budget rather than protect it.
+
+> **Single replica only.** Counters live in process memory and reset on restart.
+> Running more than one `app` replica splits each budget between them — move to a
+> shared store (Redis) before scaling out.
+
+### Three traps that cost time
+
+- **The DNS record must be DNS only.** Cloudflare creates records *Proxied* by
+  default. With the proxy on, the edge returns `HTTP 525`: Caddy holds no
+  certificate for the name yet, and Let's Encrypt cannot validate either —
+  TLS-ALPN terminates at Cloudflare, and an "Always Use HTTPS" rule can redirect
+  away the HTTP-01 path. Grey cloud, and Caddy issues its own certificate.
+- **Restart `web` after the record resolves.** Caddy does not always retry
+  promptly: the Let's Encrypt order fails fast, but the ZeroSSL fallback can sit
+  in a pending challenge for hours. A restart forces a fresh order.
+- **The 443 rule lives in the Lightsail console, not `ufw`.** The IPv4 and IPv6
+  firewalls are separate, and a port open in `ufw` still times out from the
+  internet until the instance firewall allows it.
+
+### Verify a deploy
+
+```bash
+curl -fsS https://arisekms.vaulteralabs.com/api/v1/health   # {"status":"ok"}
+curl -sSI https://arisekms.vaulteralabs.com | head -1        # HTTP/2 200
+docker compose --env-file .env.production -f docker-compose.prod.yml \
+  logs web --tail 20                                          # certificate obtained
+```
 
 ### Lightsail specifics
 
@@ -174,8 +284,82 @@ docker compose --env-file .env.production -f docker-compose.prod.yml \
 ```
 
 Log in at `https://<DOMAIN>` as `it-admin` with `DEFAULT_ADMIN_USER_PASSWORD`,
-then change the password. Do **not** run `seed:roles` or `seed:demo` in
-production (`seed:demo` refuses to run when `APP_ENV=production`).
+then change the password.
+
+### Seeding a live deployment for testers
+
+Two ways to do this, depending on how the deployment is labelled. Both use the
+compiled scripts (`:prod`), because `Dockerfile.prod` prunes `ts-node`.
+
+**`APP_ENV=staging` — one command, every account.** `staging` is outside the
+seeding gate, so no flag and no password variable are needed:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml \
+  exec app npm run seed:all:prod
+```
+
+That creates `it-admin`, the four POV accounts (`ariseitadmin`,
+`arisesecretariat`, `arisemember`, `ariseanalyst`), the 71 `demo.member.*`
+accounts and the demo content. Passwords fall back to the committed development
+defaults: `Arise@2026` for the POV accounts, `DemoPass123!` for the members.
+Swagger stays off in staging — the app only mounts it for
+`development`/`test`.
+
+**`APP_ENV=production` — the gate still applies.** Two opt-ins, set in
+`.env.production` (mode 600), then recreate `app`:
+
+```bash
+SEED_ALLOW_PRODUCTION=1
+SEED_DEMO_PASSWORD=choose_at_least_12_chars
+SEED_ROLES_PASSWORD=choose_at_least_12_chars
+```
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml \
+  up -d --force-recreate app
+docker compose --env-file .env.production -f docker-compose.prod.yml \
+  exec app npm run seed:all:prod
+```
+
+To create fewer accounts, run one seeder and narrow it:
+
+```bash
+docker compose ... exec -e SEED_ROLES_ONLY=arisesecretariat \
+  -e SEED_ROLES_PASSWORD=choose_at_least_12_chars \
+  app npm run seed:roles:prod
+```
+
+Policy, contract and rollback: [`docs/specs/production-seeding.md`](specs/production-seeding.md)
+and [`docs/adr/0001-staging-environment-and-full-seeding.md`](adr/0001-staging-environment-and-full-seeding.md).
+
+Two behaviours worth knowing before re-running:
+
+- `seed:roles` **resets** the POV passwords on every run, so a reseed puts them
+  back to `Arise@2026` (or `SEED_ROLES_PASSWORD`).
+- `seed:demo` only creates **missing** accounts. Editing `SEED_DEMO_PASSWORD`
+  and re-running does not change the password of an existing member.
+
+### Switching a deployment to `staging`
+
+`APP_ENV` is interpolated in `docker-compose.prod.yml` (`${APP_ENV:-production}`)
+so `.env.production` can set it:
+
+```bash
+APP_ENV=staging
+```
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml \
+  up -d --force-recreate app
+docker compose --env-file .env.production -f docker-compose.prod.yml \
+  exec app sh -c 'echo "$APP_ENV"'
+```
+
+The last line must print `staging`; a hardcoded compose value used to win here
+silently. What changes: seeding no longer needs the gate, and nothing else —
+throttling, error suppression and tenant isolation do not branch on
+`production`. What does not change: `/api/v1/swagger` stays `404`.
 
 ## CI/CD
 
@@ -281,7 +465,8 @@ or restore a dump.
 - [ ] Firewall exposes only `22`, `80`, `443` (TCP) and `443/UDP`.
 - [ ] DNS resolves to this VPS before the first start (Caddy needs it for ACME).
 - [ ] HTTPS redirect works; `http://` requests return `308` to `https://`.
-- [ ] Remove the `/swagger*` block from `deploy/Caddyfile` if the API docs should not be public.
+- [ ] Decide whether the API schema should be public. It is off by default; see
+      *Swagger and the auth throttle*.
 - [ ] Backups run on a schedule and copies leave the VPS.
 - [ ] Review `SECURITY.md` before real member data lands.
 
