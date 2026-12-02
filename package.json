@@ -122,8 +122,12 @@
     "rootDir": "src",
     "testRegex": ".spec.ts$",
     "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
+      "^.+\\.ts$": "ts-jest",
+      "@nestjs/typeorm/.+\\.js$": "<rootDir>/../test/jest-transpile-esm.js"
     },
+    "transformIgnorePatterns": [
+      "node_modules/(?!@nestjs/typeorm/)"
+    ],
     "collectCoverageFrom": [
       "**/*.(t|j)s"
     ],
