@@ -18,12 +18,11 @@ import {
 } from '@hugeicons/core-free-icons';
 
 import { PageHero } from '@/components/PageHero.jsx';
-import { Button } from '@/components/ui/button.jsx';
 import { Card, CardContent } from '@/components/ui/card.jsx';
-import { effectiveRole, getTokenRoles } from '@/lib/rbac.js';
+import { effectiveRole, getTokenRoles, ROLE } from '@/lib/rbac.js';
 import { cn } from '@/lib/utils.js';
 
-const CAPTURED = 'October 2026';
+const CAPTURED = 'November 2026';
 
 // Screenshots live in public/manual/<shot>.png (npm run manual:shots).
 // Missing files hide gracefully so structure and captures land independently.
@@ -52,7 +51,7 @@ function Shot({ shots }) {
 }
 
 const MANUAL = {
-  USER: [
+  [ROLE.MEMBER]: [
     {
       id: 'u-home',
       title: 'Start at Home',
@@ -61,7 +60,7 @@ const MANUAL = {
         'Home is your landing page after login. At the top, three cards summarize your own footprint: My Certifications (your SkillsBuild certificates), My Reports (your submissions), and Knowledge Items (shared manuals and guides). Each card links straight to its page.',
         'Below the cards, the Member Growth chart plots active versus inactive members over time, and the Timeline lists the latest events across the workspace — new knowledge documents, certificates, and reports as they land.',
         'The Submitted Reports panel at the bottom shows weekly submissions by category for the last 26 weeks, so you can see reporting rhythm at a glance.',
-        'The top bar works everywhere: press / anywhere to jump to search, which finds both pages (Submit Reports, Membership Form, Activity…) and knowledge documents. The lightning icon replays the quickstart checklist; the bell lists everything waiting on you; the info icon explains the system.',
+        'The top bar works everywhere: press / anywhere to jump to search, which finds both pages (Submit Reports, Membership Form, Activity…) and knowledge documents. The lightning icon replays the guided tour; the bell lists everything waiting on you; the info icon explains the system.',
         'The sidebar takes you to the main areas: Home, Submit Reports, Membership Form, Knowledge Products, Activity, and Leaderboards. The Help Center at the bottom holds this manual, the Privacy Policy, and Support.',
       ],
       shots: [{ src: 'member-home.png', caption: 'Member home dashboard' }],
@@ -113,6 +112,29 @@ const MANUAL = {
       links: [{ to: '/activity', label: 'Activity', hint: 'Certificates and performance entries.' }],
     },
     {
+      id: 'u-knowledge',
+      title: 'Share knowledge documents',
+      icon: File02Icon,
+      body: [
+        'Knowledge Products is the shared library. Search by title, description, or ID, filter by category in the sidebar, and open any approved document with Preview or Download.',
+        'Members upload through the Upload Document button: pick a category (or add a new one), add a title and description, and attach the file. Your upload lands as Submitted and stays visible to you with its status badge while the secretariat reviews it — it appears for everyone else only after approval.',
+        'Own pending documents can be edited or deleted from their cards: editing details or replacing the file keeps them in review, and a rejection shows the reviewer reason with an Edit-and-resubmit path. The Activity button on any of your documents opens its timeline — uploaded, edited, approved or rejected, with actor and time.',
+      ],
+      shots: [{ src: 'member-knowledge.png', caption: 'Knowledge Products library' }],
+      links: [{ to: '/knowledge-products', label: 'Knowledge Products', hint: 'Browse and share documents.' }],
+    },
+    {
+      id: 'u-profile',
+      title: 'Manage your profile',
+      icon: UserGroupIcon,
+      body: [
+        'The Profile page holds your account. The About tab shows name, email, and gender — click Edit to change them; username and role are fixed and only an IT admin can change those.',
+        'Set a profile picture with Upload (JPG or PNG); Remove deletes it. Changing your password needs the current password plus the new one twice — on success every device is signed out, including this one, so sign in again. The Sign out all devices button does the same without changing the password; confirm and you land back at login.',
+      ],
+      shots: [{ src: 'member-profile.png', caption: 'Profile page with account settings' }],
+      links: [],
+    },
+    {
       id: 'u-leaderboards',
       title: 'Check the leaderboards',
       icon: TrophyIcon,
@@ -131,8 +153,8 @@ const MANUAL = {
       icon: HelpCircleIcon,
       body: [
         'Open a support ticket from the Support page: give it a title, pick the category (Report submission, Knowledge Products, Membership, SkillsBuild, Account access, or Other), and set a priority. Tickets move from Open to In progress to Resolved, and the full thread stays on the ticket.',
-        'The topbar bell lists everything currently waiting on you — submitted reports, submitted activities, and open tickets — each linking straight to its review screen, with a count badge so you notice at a glance.',
-        'The lightning icon replays the quickstart checklist anytime: work through the per-role steps, ticking Mark done as you finish each outcome, or Reset progress to start over. Progress is stored per user in this browser.',
+        'The topbar bell lists everything currently waiting on you — submitted reports, submitted activities, your pending documents, and open tickets — each linking straight to its screen, with a count badge so you notice at a glance.',
+        'The lightning icon replays the guided tour anytime: flip through the per-role steps with their screenshots to find your way around.',
         'The info icon opens the About box with your current role, links to this manual and Support, and the Powered-by row naming the platform partners.',
       ],
       shots: [],
@@ -142,18 +164,18 @@ const MANUAL = {
       ],
     },
   ],
-  ADMIN: [
+  [ROLE.IT_ADMIN]: [
     {
       id: 'a-overview',
-      title: 'Start at the Admin Overview',
+      title: 'Start at the Secretariat Overview',
       icon: GridViewIcon,
       body: [
-        'The Admin Overview is the morning check. Four cards summarize the network — Active Members (with inactive and total counts), Certifications Submitted, Submitted Reports, and Knowledge Items — each linking to its area.',
+        'The Secretariat Overview is the morning check. Four cards summarize the network — Active Members (with inactive and total counts), Certifications Submitted, Submitted Reports, and Knowledge Items — each linking to its area.',
         'Below them, three queue cards count exactly what needs decisions: Pending reports awaiting approval, Pending certificates awaiting verification, and Open tickets awaiting triage. Every card links straight to the Approvals page.',
         'The company table attributes every report, certificate, and open ticket to its author’s company, with per-company counts and ten rows per page. The Recent Activity feed closes the page with the latest submissions across all queues.',
         'Use the overview to triage the day: clear the queues first, then read the analytics pages for the bigger picture.',
       ],
-      shots: [{ src: 'admin-overview.png', caption: 'Admin overview dashboard' }],
+      shots: [{ src: 'admin-overview.png', caption: 'Secretariat overview dashboard' }],
       links: [],
     },
     {
@@ -161,9 +183,9 @@ const MANUAL = {
       title: 'Decide membership applications',
       icon: CheckmarkCircle01Icon,
       body: [
-        'The Approvals page holds three tabs with live counts: Reports, Certificates, and Membership. Switch tabs to work each queue; the counts tell you where the backlog sits.',
-        'Each row shows the item, its category or course, who submitted it and from which company, and when. The eye icon previews a report without downloading; the download icon fetches the file for closer reading.',
-        'Decide per row with Approve or Reject. Approving is one click; rejecting asks for a reason, and for membership applications that reason is shown to the member with the application returned to draft so they know exactly what to fix.',
+        'The Approvals page holds four tabs with live counts: Reports, Certificates, Documents, and Membership. Switch tabs to work each queue; the counts tell you where the backlog sits.',
+        'Each row shows the item, its category or course, who submitted it and from which company, and when. The eye icon previews a file without downloading; the download icon fetches it for closer reading; the history icon opens the document activity timeline.',
+        'Decide per row with Approve or Reject. Approving is one click; rejecting asks for a reason, and for membership applications that reason is shown to the member with the application returned to draft so they know exactly what to fix. Rejected knowledge documents stay visible to their author with the reason and an edit-to-resubmit path.',
         'Checkboxes select multiple rows for bulk approve or reject in one pass — useful after events when dozens of certificates land together. The acting indicator and toasts confirm every decision; the row leaves the pending queue immediately.',
       ],
       shots: [{ src: 'admin-approvals.png', caption: 'Approvals queue' }],
@@ -177,6 +199,7 @@ const MANUAL = {
         'The Members tab lists every account with its company, Active/Inactive badge, join date, and an Enable/Disable action. Search by name, email, or username; filter by status; page through with the Show control (10, 25, 50, or 100 rows) and Previous / Next. Disabling is reversible and takes effect on next login.',
         'The Companies tab replaces the old create form with search plus two filters: Industry (the same 28-sector taxonomy as the application form) and Status, where Active means an approved membership and everything else reads as Inactive. Ten companies show per page.',
         'Selecting a company opens its dossier: member count and join date, report/certificate/open-ticket badges, submitted-versus-approved breakdown bars, a six-month submissions mini-chart, and recent activity. Add members by exact username with Add member; remove them with the X on their row, which takes effect immediately.',
+        'IT admins can create accounts directly with the Invite user button: fill username, full name, valid email, a 6+ character temporary password, and the role — then share that password with the new user through a secure channel.',
         'Every page resets to the first result set whenever a search or filter changes, and the “Showing X–Y of Z” line always tells you where you are in the list.',
       ],
       shots: [{ src: 'admin-companies.png', caption: 'Directory companies tab with filters' }],
@@ -216,6 +239,7 @@ const MANUAL = {
         'Open tickets appear in two places: the topbar bell (with a count badge, alongside submitted reports and activities) and the Support page queue. Both link each item straight to its screen.',
         'Each ticket carries a title, a category (Report submission, Knowledge Products, Membership, SkillsBuild, Account access, or Other), and a priority of Low, Medium, or High. Work the queue by status: Open to In progress while you investigate, then Resolved — members see every change immediately.',
         'Reply inside the ticket thread so the whole history stays in one place. Resolve only when the member’s issue is actually fixed; a resolved ticket drops out of everyone’s bell.',
+        'The Governance section adds a Support Monitoring analytics page: open/in-progress/resolved counts, average days to resolve, breakdowns by category and priority, and the oldest-first open backlog — read-only, triage still happens here.',
       ],
       shots: [{ src: 'admin-support.png', caption: 'Support ticket queue' }],
       links: [{ to: '/support', label: 'Support', hint: 'Answer member tickets.' }],
@@ -225,8 +249,8 @@ const MANUAL = {
       title: 'Get help',
       icon: File02Icon,
       body: [
-        'This manual, the privacy policy, and support live in the Help Center section of the sidebar — the same three destinations for both roles.',
-        'The lightning icon in the topbar replays the seven-step admin quickstart checklist anytime; steps tick off only when you mark them done, and Reset progress starts the list over. Progress is stored per user in this browser.',
+        'This manual, the privacy policy, and support live in the Help Center section of the sidebar — the same three destinations for every role.',
+        'The lightning icon in the topbar replays the seven-step admin guided tour anytime.',
         'The info icon opens the About box with your signed-in role and the Powered-by row naming the platform partners.',
       ],
       shots: [],
@@ -235,9 +259,29 @@ const MANUAL = {
   ],
 };
 
+// Secretariat works the same ops queue as IT admin; the analyst guide is read-only.
+MANUAL[ROLE.SECRETARIAT] = MANUAL[ROLE.IT_ADMIN];
+MANUAL[ROLE.DATA_ANALYST] = [
+  {
+    id: 'd-read',
+    title: 'Read, don’t submit',
+    icon: File02Icon,
+    body: [
+      'Analysts have read-only access to approved content: knowledge products (approved only), reports, report summary, performance metrics, activities, certificates, and support tickets. Submission pages, uploads, membership actions, membership analytics, and the Secretariat Overview are hidden.',
+      'Use Knowledge Products (search + category filter), Report Summary (type/gender/date filters), Membership analytics, and Performance (approved-only KPIs) as the reading list. The Support page is available for filing and tracking your own tickets.',
+    ],
+    shots: [],
+    links: [
+      { to: '/knowledge-products', label: 'Knowledge Products', hint: 'Browse shared documents.' },
+      { to: '/reports-summary', label: 'Report Summary', hint: 'Read submitted reports.' },
+    ],
+  },
+];
+
 export function UserManual() {
   const viewerRole = effectiveRole(getTokenRoles());
-  const [role, setRole] = useState(viewerRole === 'ADMIN' ? 'ADMIN' : 'USER');
+  // Strict per-role manual: no tab switching, viewer sees only their own guide.
+  const role = MANUAL[viewerRole] ? viewerRole : ROLE.MEMBER;
   const sections = MANUAL[role];
   const [activeId, setActiveId] = useState(sections[0].id);
 
@@ -260,25 +304,15 @@ export function UserManual() {
   }, [role]);
 
   return (
-    <div>
+    <div className="flex flex-col gap-0 pb-8">
       <PageHero
         title="User Manual"
         subtitle="How to use the ARISE Philippines knowledge platform, step by step."
+        bg="/manual.jpg"
+        overlayClassName="bg-[#0a1931]/60"
+        className="rounded-none"
       />
-      <div className="mx-auto max-w-7xl px-4 py-8 lg:px-6">
-        <div className="mb-4 flex items-center gap-1 rounded-lg border border-border bg-card p-1">
-          {['USER', 'ADMIN'].map((r) => (
-            <Button
-              key={r}
-              size="sm"
-              variant={role === r ? 'default' : 'ghost'}
-              onClick={() => setRole(r)}
-              className="flex-1"
-            >
-              {r === 'USER' ? 'Member guide' : 'Administrator guide'}
-            </Button>
-          ))}
-        </div>
+      <div className="mx-auto w-full max-w-7xl px-4 pt-8 lg:px-6">
         <div className="flex flex-col gap-6 lg:flex-row">
           <aside className="sticky top-16 hidden w-60 shrink-0 self-start border-r pr-4 md:block">
             <div className="mb-4 flex items-center gap-2 px-2 text-sm font-medium">

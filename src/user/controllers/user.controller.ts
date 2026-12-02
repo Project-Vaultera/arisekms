@@ -2,20 +2,29 @@ import {
   Body,
   ClassSerializerInterceptor,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   HttpStatus,
   Param,
   Patch,
+  Post,
   Query,
+  Res,
+  StreamableFile,
+  UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
+  ApiConsumes,
   ApiOperation,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 
 import { ROLE } from '../../auth/constants/role.constant';
 import { Roles } from '../../auth/decorators/role.decorator';
@@ -27,6 +36,11 @@ import {
   SwaggerBaseApiResponse,
 } from '../../shared/dtos/base-api-response.dto';
 import { PaginationParamsDto } from '../../shared/dtos/pagination-params.dto';
+import {
+  multerMemoryOptions,
+  safeDownloadFilename,
+  uploadFilePipe,
+} from '../../shared/files/file-storage';
 import { AppLogger } from '../../shared/logger/logger.service';
 import { ReqContext } from '../../shared/request-context/req-context.decorator';
 import { RequestContext } from '../../shared/request-context/request-context.dto';
@@ -34,6 +48,8 @@ import { UserOutput } from '../dtos/user-output.dto';
 import { UpdateUserInput } from '../dtos/user-update-input.dto';
 import { UpdateMyProfileInput } from '../dtos/user-update-me-input.dto';
 import { UserService } from '../services/user.service';
+
+const avatarFilePipe = uploadFilePipe('image/jpeg|image/png');
 
 @ApiTags('users')
 @Controller('users')
@@ -75,7 +91,7 @@ export class UserController {
   @UseInterceptors(ClassSerializerInterceptor)
   @Patch('me')
   @ApiOperation({
-    summary: 'Update own profile API (name + email only)',
+    summary: 'Update own profile API (name + email + gender + password)',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -95,6 +111,80 @@ export class UserController {
     return { data: user, meta: {} };
   }
 
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @UseInterceptors(ClassSerializerInterceptor)
+  @Post('me/sessions/revoke')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Sign out all devices API (bumps tokenVersion, including this device)',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    type: SwaggerBaseApiResponse(UserOutput),
+  })
+  async revokeMySessions(
+    @ReqContext() ctx: RequestContext,
+  ): Promise<BaseApiResponse<UserOutput>> {
+    this.logger.log(ctx, `${this.revokeMySessions.name} was called`);
+
+    const user = await this.userService.revokeMySessions(ctx, ctx.user!.id);
+    return { data: user, meta: {} };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @UseInterceptors(ClassSerializerInterceptor)
+  @UseInterceptors(FileInterceptor('file', multerMemoryOptions))
+  @Post('me/avatar')
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload own avatar API (jpg/png)' })
+  @ApiResponse({ status: HttpStatus.CREATED, type: SwaggerBaseApiResponse(UserOutput) })
+  async uploadAvatar(
+    @ReqContext() ctx: RequestContext,
+    @UploadedFile(avatarFilePipe) file: Express.Multer.File,
+  ): Promise<BaseApiResponse<UserOutput>> {
+    this.logger.log(ctx, `${this.uploadAvatar.name} was called`);
+
+    const user = await this.userService.uploadAvatar(ctx, ctx.user!.id, file);
+    return { data: user, meta: {} };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Get('me/avatar/file')
+  @ApiOperation({ summary: 'Download own avatar API' })
+  @ApiResponse({ status: HttpStatus.OK })
+  async downloadAvatar(
+    @ReqContext() ctx: RequestContext,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    this.logger.log(ctx, `${this.downloadAvatar.name} was called`);
+
+    const file = await this.userService.getAvatarFile(ctx, ctx.user!.id);
+    res.set({
+      'Content-Type': file.mimeType,
+      'Content-Disposition': `inline; filename="${safeDownloadFilename(file.filename)}"`,
+    });
+    return new StreamableFile(file.stream);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @UseInterceptors(ClassSerializerInterceptor)
+  @Delete('me/avatar')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Remove own avatar API' })
+  @ApiResponse({ status: HttpStatus.OK, type: SwaggerBaseApiResponse(UserOutput) })
+  async removeAvatar(
+    @ReqContext() ctx: RequestContext,
+  ): Promise<BaseApiResponse<UserOutput>> {
+    this.logger.log(ctx, `${this.removeAvatar.name} was called`);
+
+    const user = await this.userService.removeAvatar(ctx, ctx.user!.id);
+    return { data: user, meta: {} };
+  }
+
   @UseInterceptors(ClassSerializerInterceptor)
   @Get()
   @ApiOperation({
@@ -109,7 +199,7 @@ export class UserController {
     type: BaseApiErrorResponse,
   })
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLE.ADMIN, ROLE.USER)
+  @Roles(ROLE.ARISE_IT_ADMIN, ROLE.ARISE_SECRETARIAT)
   @ApiBearerAuth()
   async getUsers(
     @ReqContext() ctx: RequestContext,
@@ -126,6 +216,9 @@ export class UserController {
     return { data: users, meta: { count } };
   }
 
+  // Invite routes live on AuthController (it owns AuthService, which owns the
+  // mail + token plumbing); see src/auth/controllers/auth.controller.ts.
+
   // Admin-only: members use GET /me and PATCH /me.
   @UseInterceptors(ClassSerializerInterceptor)
   @Get(':id')
@@ -141,7 +234,7 @@ export class UserController {
     type: BaseApiErrorResponse,
   })
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLE.ADMIN)
+  @Roles(ROLE.ARISE_IT_ADMIN)
   @ApiBearerAuth()
   async getUser(
     @ReqContext() ctx: RequestContext,
@@ -167,7 +260,7 @@ export class UserController {
     type: BaseApiErrorResponse,
   })
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLE.ADMIN)
+  @Roles(ROLE.ARISE_IT_ADMIN)
   @ApiBearerAuth()
   @UseInterceptors(ClassSerializerInterceptor)
   async updateUser(

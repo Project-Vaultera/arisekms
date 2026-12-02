@@ -8,7 +8,10 @@ export const configModuleOptions: ConfigModuleOptions = {
   load: [configuration],
   validationSchema: Joi.object({
     APP_ENV: Joi.string()
-      .valid('development', 'production', 'test')
+      // `staging` is a first-class value so a tester-facing deployment can be
+      // seeded with one command and no flags (see seeding-gate.ts). Swagger
+      // stays off for it: main.ts only mounts the schema for development/test.
+      .valid('development', 'production', 'staging', 'test')
       .default('development'),
     APP_PORT: Joi.number().required(),
     DB_HOST: Joi.string().required(),
@@ -21,5 +24,34 @@ export const configModuleOptions: ConfigModuleOptions = {
     JWT_ACCESS_TOKEN_EXP_IN_SEC: Joi.number().required(),
     JWT_REFRESH_TOKEN_EXP_IN_SEC: Joi.number().required(),
     DEFAULT_ADMIN_USER_PASSWORD: Joi.string().required(),
+    APP_TRUST_PROXY_HEADERS: Joi.string().valid('0', '1').optional(),
+    MAIL_TRANSPORT: Joi.string().valid('log', 'smtp', 'resend').default('log'),
+    // Mailpit or any relay. Only read when MAIL_TRANSPORT=smtp.
+    MAIL_SMTP_HOST: Joi.string().optional(),
+    MAIL_SMTP_PORT: Joi.number().optional(),
+    MAIL_SMTP_USER: Joi.string().optional(),
+    MAIL_SMTP_PASS: Joi.string().optional(),
+    // Required only for the resend transport: a missing key fails at boot
+    // rather than at the first password reset.
+    RESEND_API_KEY: Joi.string().when('MAIL_TRANSPORT', {
+      is: 'resend',
+      then: Joi.required(),
+      otherwise: Joi.optional(),
+    }),
+    MAIL_FROM: Joi.string().when('MAIL_TRANSPORT', {
+      is: 'resend',
+      then: Joi.string().required(),
+      otherwise: Joi.optional(),
+    }),
+    // Only needed when mail is on; `log` prints a link that also needs an origin.
+    APP_PUBLIC_URL: Joi.string()
+      .uri({ scheme: ['http', 'https'] })
+      .when('MAIL_TRANSPORT', {
+        is: 'resend',
+        then: Joi.required(),
+        otherwise: Joi.optional(),
+      }),
+    APP_THROTTLE_ENABLED: Joi.string().valid('0', '1').optional(),
+    APP_TRUSTED_PROXY_HOPS: Joi.number().integer().min(1).max(10).optional(),
   }),
 };
