@@ -49,6 +49,44 @@ describe('demo-content planner', () => {
     expect(statuses).toEqual(new Set([ReportStatus.APPROVED, ReportStatus.SUBMITTED, ReportStatus.REJECTED]));
   });
 
+  it('plans report authors inside approved companies so the membership gate passes', () => {
+    // ReportService rejects member submissions without an approved company
+    // (403), so a demo author from an unapproved company fails the whole seed.
+    const approvedAuthors = new Set(
+      DEMO_COMPANY_MEMBERS.flatMap((e, i) => (i % 3 === 0 ? e.members : [])),
+    );
+    expect(
+      planDemoReports().every((r) =>
+        approvedAuthors.has(DEMO_USERS[r.authorIndex].username),
+      ),
+    ).toBe(true);
+    expect(
+      planDemoCertificates().every((r) =>
+        approvedAuthors.has(DEMO_USERS[r.authorIndex].username),
+      ),
+    ).toBe(true);
+  });
+
+  it('never plans a company join date of today (the content marker relies on it)', () => {
+    // seed-demo stamps its marker company's date as "now" and skips a run that
+    // still reads today. If the planner ever produced today, the stamp would be
+    // redundant and every re-run would duplicate content.
+    const today = new Date().toISOString().slice(0, 10);
+    expect(
+      planDemoCompanyDetails().every(
+        (d) => daysAgoToDate(d.daysAgo).toISOString().slice(0, 10) !== today,
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps company names unique, as the activity lookup is by name', () => {
+    // seedCompaniesAndActivities resolves an activity's company with a single
+    // findOne({name}) and the entity is @Unique('company_name'); duplicate
+    // names would make "which company" ambiguous or throw on create.
+    const names = DEMO_COMPANY_MEMBERS.map((e) => e.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   it('keeps row references inside the demo catalogs', () => {
     const rows = planDemoReports();
     expect(rows.every((r) => r.authorIndex >= 0 && r.authorIndex < DEMO_USERS.length)).toBe(true);
