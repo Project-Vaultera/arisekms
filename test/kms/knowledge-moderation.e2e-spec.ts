@@ -36,7 +36,7 @@ describe('Knowledge moderation (e2e)', () => {
 
   async function inviteAndLogin(username: string, role: ROLE): Promise<string> {
     await request(app.getHttpServer())
-      .post('/users/invite')
+      .post('/auth/invite')
       .set('Authorization', `Bearer ${authTokenForAdmin.accessToken}`)
       .send({ username, name: username, email: `${username}@example.com`, password: 'member-pass-1', roles: [role], isAccountDisabled: false })
       .expect(HttpStatus.CREATED);

@@ -221,7 +221,7 @@ DELETE FROM knowledge_documents WHERE title LIKE 'Demo:%';
 - `PATCH /api/v1/users/me` — self-service `name`, `email`, `gender` + password change (`password` + `currentPassword`, 6–100 chars). A password change bumps `tokenVersion`, signing out **all** devices including this one — FE redirects to login.
 - `POST /api/v1/users/me/sessions/revoke` — sign out all devices now (bumps `tokenVersion`).
 - Avatar (jpg/png): `POST /api/v1/users/me/avatar` (multipart `file`), `GET /api/v1/users/me/avatar/file`, `DELETE /api/v1/users/me/avatar`. Migration `AddUserAvatar`.
-- `POST /api/v1/users/invite` — IT-admin only, creates an account with an explicit single role (Governance → User Directory → Invite user; share the temp password securely).
+- `POST /api/v1/auth/invite` — IT-admin only, creates an account with an explicit single role (Governance → User Directory → Invite user). A supplied password can be used immediately; omit it and the invitee sets one from the mailed link (`POST /api/v1/auth/accept-invite`). Resend with `POST /api/v1/auth/invite/:id/resend`.
 - FE Profile page: avatar upload/remove, personal info, password change, sign-out-all-devices, activity overview.
 
 ### 5. Verify (what actually exists)
@@ -335,7 +335,7 @@ All calls go through `arisekms-fe/src/api/client.js` (baseURL from `VITE_API_URL
 - `PATCH /api/v1/users/me` — own name/email/gender + password change (bumps `tokenVersion`, signs out all devices)
 - `POST /api/v1/users/me/sessions/revoke` — sign out all devices
 - `POST /api/v1/users/me/avatar` / `GET /api/v1/users/me/avatar/file` / `DELETE /api/v1/users/me/avatar` — own avatar (jpg/png)
-- `POST /api/v1/users/invite` — IT-admin only, create account with explicit role
+- `POST /api/v1/auth/invite` — IT-admin only, create account with explicit role (optional password; otherwise accept via `POST /api/v1/auth/accept-invite`)
 - Knowledge: `POST /api/v1/knowledge` (member → `submitted`, staff → `approved`), `PATCH /api/v1/knowledge/:id` (author-pending, optional file), `POST /api/v1/knowledge/:id/review` (staff), `GET /api/v1/knowledge/:id/history` (author/reviewer), `DELETE /api/v1/knowledge/:id` (author-pending)
 
 Guards: `LocalAuthGuard` (login), `JwtAuthGuard` (routes), `JwtRefreshGuard` (refresh).

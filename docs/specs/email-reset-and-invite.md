@@ -53,8 +53,8 @@ Out:
 | --- | --- | --- | --- | --- |
 | `POST` | `/auth/forgot-password` | none | `202` always | `429` (throttled) |
 | `POST` | `/auth/reset-password` | none | `204` | `400` bad/expired/used token, `400` weak password |
-| `POST` | `/users/invite` | IT_ADMIN | `201` (unchanged shape) | existing errors |
-| `POST` | `/users/:id/invite/resend` | IT_ADMIN | `204` | `404`, `409` account already accepted |
+| `POST` | `/auth/invite` | IT_ADMIN | `201` (unchanged shape) | existing errors |
+| `POST` | `/auth/invite/:id/resend` | IT_ADMIN | `204` | `404` |
 
 `forgot-password` returns `202` for unknown addresses. Anything else is a user
 enumeration oracle.
