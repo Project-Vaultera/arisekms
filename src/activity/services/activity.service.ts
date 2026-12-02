@@ -2,10 +2,11 @@ import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/c
 import { plainToClass } from 'class-transformer';
 import { In } from 'typeorm';
 
-import { ROLE } from '../../auth/constants/role.constant';
+import { isPrivileged } from '../../auth/constants/role.constant';
 import { CompanyService } from '../../company/services/company.service';
 import { Action } from '../../shared/acl/action.constant';
 import { Actor } from '../../shared/acl/actor.constant';
+import { clampPagination } from '../../shared/dtos/pagination-params.dto';
 import { AppLogger } from '../../shared/logger/logger.service';
 import { RequestContext } from '../../shared/request-context/request-context.dto';
 import { User } from '../../user/entities/user.entity';
@@ -88,8 +89,8 @@ export class ActivityService {
 
     const [activities, count] = await this.repository.findAndCount({
       where,
-      take: limit,
-      skip: offset,
+      take: clampPagination(limit, offset).take,
+      skip: clampPagination(limit, offset).skip,
       order: { createdAt: 'DESC' },
       relations: { company: true },
     });
@@ -122,8 +123,8 @@ export class ActivityService {
       throw new UnauthorizedException();
     }
 
-    // Only admins decide approval; members' status input is dropped.
-    const patch = actor.roles?.includes(ROLE.ADMIN) ? { ...input } : { ...input, status: undefined };
+    // Only staff decide approval; members' status input is dropped.
+    const patch = isPrivileged(actor.roles) ? { ...input } : { ...input, status: undefined };
     if (patch.status === undefined) delete (patch as Partial<Activity>).status;
     const updated: Activity = { ...activity, ...patch } as Activity;
     if (input.happenedAt !== undefined) updated.happenedAt = input.happenedAt as unknown as Date;

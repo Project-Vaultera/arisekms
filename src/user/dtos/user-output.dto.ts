@@ -19,7 +19,7 @@ export class UserOutput {
   username: string;
 
   @Expose()
-  @ApiProperty({ example: [ROLE.USER] })
+  @ApiProperty({ example: [ROLE.ARISE_MEMBER] })
   roles: ROLE[];
 
   @Expose()
@@ -29,6 +29,10 @@ export class UserOutput {
   @Expose()
   @ApiProperty({ enum: GENDER_OPTIONS, nullable: true })
   gender?: string | null;
+
+  @Expose()
+  @ApiProperty({ description: 'Original avatar filename; null when no photo is set.', nullable: true })
+  avatarOriginalName?: string | null;
 
   @Expose()
   @ApiProperty()

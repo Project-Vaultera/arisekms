@@ -1,9 +1,11 @@
-import { CertificateStatus } from '../../certificate/entities/certificate.entity';
-import { ActivityStatus, ActivityType } from '../../activity/entities/activity.entity';
 import { TARGET_AUDIENCES } from '../../activity/dtos/activity-input.dto';
+import { ActivityStatus, ActivityType } from '../../activity/entities/activity.entity';
+import { CertificateStatus } from '../../certificate/entities/certificate.entity';
 import { COMPANY_SECTORS } from '../../company/dtos/membership-input.dto';
 import { KnowledgeCategory } from '../../knowledge/entities/knowledge-document.entity';
 import { ReportCategory, ReportStatus } from '../../report/entities/report.entity';
+import { TICKET_PRIORITIES } from '../../ticket/dtos/ticket-input.dto';
+import { TicketStatus } from '../../ticket/entities/support-ticket.entity';
 
 // Deterministic demo-data planner (pure, unit-tested). The seed script
 // consumes these rows; nothing here touches the database.
@@ -243,8 +245,31 @@ export interface DemoReportRow {
 }
 
 // ~50 reports: 1-3 per week over DEMO_WEEKS, all categories covered.
-export function planDemoReports(weeks = DEMO_WEEKS, seed = 42, now = Date.now()): DemoReportRow[] {
+// Member authors must belong to an approved company or ReportService rejects
+// the create (403), so authors are drawn from the first roster member of the
+// companies the seed marks approved (every 3rd) — same rule as activities.
+function approvedAuthorIndices(): number[] {
+  return DEMO_COMPANY_MEMBERS.map((entry, i) =>
+    i % 3 === 0
+      ? DEMO_USERS.findIndex((u) => u.username === entry.members[0])
+      : -1,
+  ).filter((index) => index >= 0);
+}
+
+export function planDemoReports(
+  weeks = DEMO_WEEKS,
+  seed = 42,
+  now = Date.now(),
+): DemoReportRow[] {
   const rand = mulberry32(seed);
+  const authors = approvedAuthorIndices();
+  // Below that threshold every demo author is in an approved company, so the
+  // random pick passes the gate.
+  const authorsPassGate = authors.length === DEMO_USERS.length;
+  const pickAuthor = () =>
+    authorsPassGate
+      ? Math.floor(rand() * DEMO_USERS.length)
+      : authors[Math.floor(rand() * authors.length)];
   const rows: DemoReportRow[] = [];
   const today = new Date(now);
   const thisSunday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay());
@@ -262,7 +287,7 @@ export function planDemoReports(weeks = DEMO_WEEKS, seed = 42, now = Date.now())
       const daysAgo = Math.max(0, Math.floor((now - date.getTime()) / 86_400_000));
       const s = rand();
       rows.push({
-        authorIndex: Math.floor(rand() * DEMO_USERS.length),
+        authorIndex: pickAuthor(),
         category: REPORT_CATEGORIES[Math.floor(rand() * REPORT_CATEGORIES.length)],
         status: s < 0.6 ? ReportStatus.APPROVED : s < 0.85 ? ReportStatus.SUBMITTED : ReportStatus.REJECTED,
         daysAgo,
@@ -282,10 +307,16 @@ export interface DemoCertificateRow {
 // 30 certificates spread over the past ~6 months.
 export function planDemoCertificates(total = 30, seed = 13): DemoCertificateRow[] {
   const rand = mulberry32(seed);
+  const authors = approvedAuthorIndices();
+  const authorsPassGate = authors.length === DEMO_USERS.length;
   return Array.from({ length: total }, () => {
     const s = rand();
     return {
-      authorIndex: Math.floor(rand() * DEMO_USERS.length),
+      // Same approved-company rule as reports: CertificateService rejects a
+      // member author whose company is not approved yet (403).
+      authorIndex: authorsPassGate
+        ? Math.floor(rand() * DEMO_USERS.length)
+        : authors[Math.floor(rand() * authors.length)],
       courseIndex: Math.floor(rand() * DEMO_COURSES.length),
       status:
         s < 0.6 ? CertificateStatus.VERIFIED : s < 0.9 ? CertificateStatus.PENDING : CertificateStatus.REJECTED,
@@ -397,6 +428,69 @@ export function planDemoKnowledge(seed = 13): DemoKnowledgeRow[] {
     title: t.title,
     daysAgo: Math.floor(rand() * 180),
   }));
+}
+
+export interface DemoTicketRow {
+  authorUsername: string;
+  subject: string;
+  category: string;
+  priority: string;
+  status: TicketStatus;
+  /** Whole days before `now` the row was created. */
+  daysAgo: number;
+  /** Whole days after creation the row was last updated (resolutions > 0). */
+  updatedLagDays: number;
+}
+
+const TICKET_SUBJECTS: Array<{ category: string; topic: string }> = [
+  { category: 'Report submission', topic: 'Quarterly upload fails validation' },
+  { category: 'Report submission', topic: 'Annual report template question' },
+  { category: 'Knowledge Products', topic: 'Cannot preview uploaded manual' },
+  { category: 'Knowledge Products', topic: 'Wrong category on published guide' },
+  { category: 'Membership', topic: 'Application stuck in review' },
+  { category: 'Membership', topic: 'Update company address' },
+  { category: 'SkillsBuild', topic: 'Certificate not showing on leaderboard' },
+  { category: 'SkillsBuild', topic: 'Add certificate help' },
+  { category: 'Account access', topic: 'Password reset not arriving' },
+  { category: 'Account access', topic: 'New member invite help' },
+  { category: 'Other', topic: 'Dashboard numbers look off' },
+  { category: 'Other', topic: 'Feature suggestion' },
+];
+
+// 35 tickets: open + in-progress backlog plus enough resolved rows to make the
+// average-resolution card meaningful. Authors cycle through members of the
+// every-3rd (approved) companies so the membership gate passes.
+export function planDemoTickets(total = 35, seed = 53): DemoTicketRow[] {
+  const rand = mulberry32(seed);
+  const approvedPool = [
+    ...new Set(
+      DEMO_COMPANY_MEMBERS.flatMap((e, i) => (i % 3 === 0 ? e.members : [])),
+    ),
+  ];
+  const priorities = [...TICKET_PRIORITIES];
+  const rows: DemoTicketRow[] = [];
+  for (let n = 0; n < total; n++) {
+    const s = rand();
+    const status =
+      s < 0.4 ? TicketStatus.OPEN : s < 0.65 ? TicketStatus.IN_PROGRESS : TicketStatus.RESOLVED;
+    const daysAgo = Math.floor(rand() * 120);
+    const topic = TICKET_SUBJECTS[n % TICKET_SUBJECTS.length];
+    rows.push({
+      authorUsername: approvedPool[n % approvedPool.length],
+      subject: `Demo: ${topic.topic} #${n + 1}`,
+      category: topic.category,
+      priority: priorities[Math.floor(rand() * priorities.length)],
+      status,
+      daysAgo,
+      updatedLagDays:
+        status === TicketStatus.RESOLVED
+          ? 1 + Math.floor(rand() * 8)
+          : status === TicketStatus.IN_PROGRESS
+            ? Math.floor(rand() * 3)
+            : 0,
+    });
+  }
+  return rows;
 }
 
 export function daysAgoToDate(daysAgo: number, now = Date.now()): Date {
