@@ -93,16 +93,7 @@ Adminer is at <http://localhost:8086>. System `PostgreSQL`, server `pgsqldb`, cr
 
 ## Authentication
 
-- `POST /api/v1/auth/register` — create user (forced `ARISE_MEMBER`, active)
-- `POST /api/v1/auth/login` — `{username, password}` → `{accessToken, refreshToken}`
-- `POST /api/v1/auth/refresh-token` — `{refreshToken}` → new pair
-- `PATCH /api/v1/users/me` — own name/email/gender + password change (bumps `tokenVersion`, signs out all devices)
-- `POST /api/v1/users/me/sessions/revoke` — sign out all devices
-- `POST /api/v1/users/me/avatar` / `GET /api/v1/users/me/avatar/file` / `DELETE /api/v1/users/me/avatar` — own avatar (jpg/png)
-- `POST /api/v1/auth/invite` — IT-admin only, create account with explicit role (optional password; otherwise accept via `POST /api/v1/auth/accept-invite`)
-- Knowledge: `POST /api/v1/knowledge` (member → `submitted`, staff → `approved`), `PATCH /api/v1/knowledge/:id` (author-pending, optional file), `POST /api/v1/knowledge/:id/review` (staff), `GET /api/v1/knowledge/:id/history` (author/reviewer), `DELETE /api/v1/knowledge/:id` (author-pending)
-
-Guards: `LocalAuthGuard` (login), `JwtAuthGuard` (routes), `JwtRefreshGuard` (refresh).
+Routes and request bodies: <http://localhost:3006/api/v1/swagger> (development only). Who may call them is in `AGENTS.md`.
 
 ## Troubleshooting
 
