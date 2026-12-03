@@ -40,50 +40,9 @@ arisekms/
 └── README.md
 ```
 
-## Local services
+## Installation & Contributing
 
-Host ports offset to run beside a sibling stack on `3000/5173/5432/8080`:
-
-| Service | Compose name | Host address |
-| --- | --- | --- |
-| Frontend | `frontend` | <http://localhost:5176> |
-| API server | `app` | <http://localhost:3006> |
-| API base (global prefix) | `app` | <http://localhost:3006/api/v1> |
-| Swagger (development only) | `app` | <http://localhost:3006/api/v1/swagger> |
-| Adminer | `adminer` | <http://localhost:8086> |
-| Mailpit inbox (dev mail catcher) | `mailpit` | <http://localhost:8025> |
-| Postgres (host) | `pgsqldb` | `localhost:5436` |
-| Postgres (in Compose) | `pgsqldb` | `pgsqldb:5432` |
-
-All host ports overridable via `.env` (`APP_PORT`, `FRONTEND_PORT`, `PGSQL_HOST_PORT`, `ADMINER_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT`).
-
-Password reset and invite mail never leaves the machine in development:
-`MAIL_TRANSPORT=smtp` points at `mailpit`, and every message appears at
-<http://localhost:8025> with its links clickable. Set `MAIL_TRANSPORT=log` to
-get the links in the API log instead. See `docs/specs/email-reset-and-invite.md`.
-
-## Prerequisites
-
-Git, and Docker with Compose v2 (`docker compose`). The Compose images supply Node and PostgreSQL 16.3.
-
-```bash
-git --version
-docker --version
-docker compose version
-docker info
-```
-
-## First-run setup
-
-Clone, env files, migrate, and seed: [`CONTRIBUTING.md`](CONTRIBUTING.md#first-run-setup).
-
-## Production
-
-**https://arisekms.vaulteralabs.com**. Env, first boot, migrations, backups, and rollback: [`docs/deployment.md`](docs/deployment.md).
-
-## Working on the code
-
-First-run setup, pull, branch, migrate, daily commands, and commit messages: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Local installation and contribution guide: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Application configuration
 
@@ -96,25 +55,6 @@ Adminer is at <http://localhost:8086>. System `PostgreSQL`, server `pgsqldb`, cr
 ## Authentication
 
 Routes and request bodies: <http://localhost:3006/api/v1/swagger> (development only). Who may call them is in `AGENTS.md`.
-
-## Troubleshooting
-
-| Symptom | Fix |
-| --- | --- |
-| `GET /api/v1/health` 404 | Not expected. `AppController` returns `{"status":"ok"}`. Check `APP_PORT` and that `app` is this build. A 200 means the process is up, not that migrations have run |
-| `Cannot GET /` | Expected — global prefix is `/api/v1`; `/` is outside the app |
-| React can't reach API | Check `VITE_API_URL`, CORS `5176`, port `3006`, `docker compose restart frontend` |
-| PG connect fail | Inside Compose use `DB_HOST=pgsqldb`; compare `DB_*` in `.env` vs compose |
-| `relation does not exist` | You switched branches — run `migration:run` |
-| Compose YAML error | `docker compose config`; spaces only, no tabs |
-| Files owned by root | Recreate with `-u "$(id -u):$(id -g)"`; fix only the affected path |
-| Port in use | `ss -ltnp \| grep -E '3006\|5176\|5436\|8086'`; override that var in `.env` |
-| Hot reload dead | Repo must be under `/home/...`, not `/mnt/c/...` |
-
-```bash
-docker compose logs --tail=200 app
-docker compose exec pgsqldb pg_isready -U "$DB_USER" -d "$DB_NAME"
-```
 
 ## License
 
