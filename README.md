@@ -1,12 +1,12 @@
 # Arise KMS
 
-> Open-source knowledge management system (placeholder scope).
+> Open-source knowledge management system.
 
-NestJS REST API + React/Vite + PostgreSQL in Docker Compose. AI agents must read `AGENTS.md` before editing.
+A NestJS REST API, a React frontend, and PostgreSQL, run with Docker Compose.
 
 ## Product scope
 
-Sign in, then a member submits a report or knowledge document, staff approve it, and the member sees it in the library. Tenancy is still single-tenant; cross-tenant 404 hiding is TBD (`SECURITY.md` H6). Role powers and the knowledge, profile, and audit rules are in `AGENTS.md`.
+A member signs in and submits a report or a knowledge document. Staff approve it. Approved items appear in the library, where the member can read them.
 
 ## Technology stack
 
