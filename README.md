@@ -73,86 +73,7 @@ wsl --list --verbose   # run in PowerShell, Ubuntu must show VERSION 2
 
 ## First-run setup
 
-```bash
-git clone https://github.com/Project-Vaultera/arisekms.git ~/arisekms
-cd ~/arisekms
-```
-
-### 1. Backend env
-
-```bash
-cp .env.template .env
-./scripts/generate-jwt-keys   # paste both BASE64 values into .env
-nano .env
-```
-
-Minimum to change: `DB_PASS`, `DEFAULT_ADMIN_USER_PASSWORD`, both `JWT_*_BASE64`. Defaults already point at `3006/5176/5436/8086` and `DB_HOST=pgsqldb`. Never commit `.env`.
-
-### 2. Frontend env
-
-```bash
-cp arisekms-fe/.env.example arisekms-fe/.env
-```
-
-Contents: `VITE_API_URL=http://localhost:3006/api/v1`. Browser-only URL — never `http://app:3006`. Restart the frontend container after any change (`docker compose restart frontend`).
-
-### 3. Start + migrate + seed admin
-
-```bash
-docker compose up --build -d
-docker compose exec app npm run migration:run
-docker compose exec app npm run cli:dev   # creates it-admin if missing
-```
-
-`cli:dev` runs `src/cli.ts` and is idempotent. Default login: `it-admin` / value of `DEFAULT_ADMIN_USER_PASSWORD` (`Arise@2026` unless changed).
-
-### 4. Roles + POV check accounts (dev only)
-
-```bash
-docker compose exec app npm run seed:roles   # idempotent, resets password and role
-```
-
-| Username | Role | Password |
-|---|---|---|
-| `ariseitadmin` | Arise IT Admin | `Arise@2026` |
-| `arisesecretariat` | Arise Secretariat | `Arise@2026` |
-| `arisemember` | Arise Member | `Arise@2026` |
-| `ariseanalyst` | Arise Data Analyst | `Arise@2026` |
-
-Production seeding: [`docs/specs/production-seeding.md`](docs/specs/production-seeding.md).
-
-### 5. Seed demo dashboard data (optional)
-
-```bash
-docker compose exec app npm run seed:demo
-```
-
-Fills the dashboard with demo members, companies, reports, certificates, and knowledge docs. To wipe (orphan files under `./uploads` are harmless in dev):
-
-```sql
-DELETE FROM users WHERE username LIKE 'demo.member.%';  -- cascades their reports + certificates
-DELETE FROM knowledge_documents WHERE title LIKE 'Demo:%';
-```
-
-### 6. Verify
-
-`GET /api/v1/health` returns `{"status":"ok"}` (also used by the production image healthcheck). Verify with:
-
-```bash
-curl -i http://localhost:3006/api/v1          # hello from AppController
-curl -i http://localhost:3006/api/v1/health   # {"status":"ok"}
-curl -i http://localhost:3006/api/v1/swagger   # development only, open in browser
-curl -i -X POST http://localhost:3006/api/v1/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"it-admin","password":"<from .env>"}'
-curl -i http://localhost:5176
-```
-
-Open <http://localhost:3006/api/v1/swagger> and <http://localhost:5176> in a browser. If a route 404s, inspect source instead of guessing:
-
-```bash
-rg "setGlobalPrefix|SwaggerModule.setup|Controller\(" src
-```
+Clone, env files, migrate, and seed: [`CONTRIBUTING.md`](CONTRIBUTING.md#first-run-setup).
 
 ## Production
 
@@ -160,7 +81,7 @@ rg "setGlobalPrefix|SwaggerModule.setup|Controller\(" src
 
 ## Working on the code
 
-Pull, branch, migrate, daily commands, and commit messages: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+First-run setup, pull, branch, migrate, daily commands, and commit messages: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Application configuration
 
