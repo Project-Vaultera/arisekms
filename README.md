@@ -358,7 +358,7 @@ Guards: `LocalAuthGuard` (login), `JwtAuthGuard` (routes), `JwtRefreshGuard` (re
 
 | Symptom | Fix |
 | --- | --- |
-| `GET /api/v1/health` 404 | Expected — no health controller yet; verify with `GET /api/v1` + `/api/v1/swagger` |
+| `GET /api/v1/health` 404 | Not expected. `AppController` returns `{"status":"ok"}`. Check `APP_PORT` and that `app` is this build. A 200 means the process is up, not that migrations have run |
 | `Cannot GET /` | Expected — global prefix is `/api/v1`; `/` is outside the app |
 | React can't reach API | Check `VITE_API_URL`, CORS `5176`, port `3006`, `docker compose restart frontend` |
 | PG connect fail | Inside Compose use `DB_HOST=pgsqldb`; compare `DB_*` in `.env` vs compose |
