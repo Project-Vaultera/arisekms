@@ -1,6 +1,6 @@
 import { HttpStatus, INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { createConnection, getConnection } from 'typeorm';
+import { DataSource } from 'typeorm';
 
 import { ROLE } from '../src/auth/constants/role.constant';
 import { LoginInput } from '../src/auth/dtos/auth-login-input.dto';
@@ -11,8 +11,18 @@ import { UserOutput } from '../src/user/dtos/user-output.dto';
 import { UserService } from '../src/user/services/user.service';
 
 const TEST_DB_HOST = process.env.TEST_DB_HOST || 'localhost';
-const TEST_DB_CONNECTION_NAME = 'e2e_test_connection';
 export const TEST_DB_NAME = 'e2e_test_db';
+
+let entityDataSource: DataSource | undefined;
+
+const pgOptions = (database: string) => ({
+  type: 'postgres' as const,
+  host: TEST_DB_HOST,
+  port: 5432,
+  username: 'root',
+  password: 'example',
+  database,
+});
 
 export const resetDBBeforeTest = async (): Promise<void> => {
   // This overwrites the DB_NAME used in the SharedModule's TypeORM init.
@@ -20,35 +30,23 @@ export const resetDBBeforeTest = async (): Promise<void> => {
   process.env.DB_NAME = TEST_DB_NAME;
 
   console.log(`Dropping ${TEST_DB_NAME} database and recreating it`);
-  const connection = await createConnection({
-    name: TEST_DB_CONNECTION_NAME,
-    type: 'postgres',
-    host: TEST_DB_HOST,
-    port: 5432,
-    username: 'root',
-    password: 'example',
-    database: 'postgres',
-  });
+  const connection = new DataSource(pgOptions('postgres'));
+  await connection.initialize();
 
   await connection.query(`drop database if exists ${TEST_DB_NAME}`);
   await connection.query(`create database ${TEST_DB_NAME}`);
 
-  await connection.close();
+  await connection.destroy();
 };
 
 export const createDBEntities = async (): Promise<void> => {
   console.log(`Creating entities in ${TEST_DB_NAME} database`);
-  await createConnection({
-    name: TEST_DB_CONNECTION_NAME,
-    type: 'postgres',
-    host: TEST_DB_HOST,
-    port: 5432,
-    username: 'root',
-    password: 'example',
-    database: TEST_DB_NAME,
+  entityDataSource = new DataSource({
+    ...pgOptions(TEST_DB_NAME),
     entities: [__dirname + '/../src/**/*.entity{.ts,.js}'],
     synchronize: true,
   });
+  await entityDataSource.initialize();
 };
 
 export const seedAdminUser = async (
@@ -89,7 +87,8 @@ export const seedAdminUser = async (
 
 export const closeDBAfterTest = async (): Promise<void> => {
   console.log(`Closing connection to ${TEST_DB_NAME} database`);
-  const connection = await getConnection(TEST_DB_CONNECTION_NAME);
-
-  await connection.close();
+  if (entityDataSource?.isInitialized) {
+    await entityDataSource.destroy();
+  }
+  entityDataSource = undefined;
 };
