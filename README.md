@@ -27,7 +27,7 @@ arisekms/
 ├── test/                # Backend e2e
 ├── migrations/          # TypeORM migrations (only way to change schema)
 ├── scripts/             # generate-jwt-keys, npm
-├── arisekms-fe/         # React placeholder (api/client.js, App.jsx)
+├── arisekms-fe/         # React app (api/client.js, App.jsx)
 ├── deploy/              # Caddyfile, deploy.sh, backup.sh (production)
 ├── docs/
 ├── docker-compose.yml          # local dev stack
@@ -43,18 +43,6 @@ arisekms/
 ## Installation & Contributing
 
 Local installation and contribution guide: [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-## Application configuration
-
-CORS in `src/main.ts` allows the dev frontend origins (`http://localhost:5176` and `http://127.0.0.1:5176`) plus `CORS_ORIGINS`.
-
-All frontend calls go through `arisekms-fe/src/api/client.js` (baseURL from `VITE_API_URL`, Bearer interceptor, single-flight 401 → `POST /auth/refresh-token`). Never scatter `fetch`/`axios` in pages.
-
-Adminer is at <http://localhost:8086>. System `PostgreSQL`, server `pgsqldb`, credentials from `.env`. Use `pgsqldb`, not `localhost`, inside Compose.
-
-## Authentication
-
-Routes and request bodies: <http://localhost:3006/api/v1/swagger> (development only). Who may call them is in `AGENTS.md`.
 
 ## License
 

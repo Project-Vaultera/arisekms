@@ -126,6 +126,12 @@ Host ports offset to run beside a sibling stack on `3000/5173/5432/8080`:
 
 All host ports overridable via `.env` (`APP_PORT`, `FRONTEND_PORT`, `PGSQL_HOST_PORT`, `ADMINER_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT`).
 
+CORS in `src/main.ts` allows the dev frontend origins (`http://localhost:5176` and `http://127.0.0.1:5176`) plus `CORS_ORIGINS`.
+
+All frontend calls go through `arisekms-fe/src/api/client.js` (baseURL from `VITE_API_URL`, Bearer interceptor, single-flight 401 → `POST /auth/refresh-token`). Never scatter `fetch`/`axios` in pages.
+
+In Adminer, system is `PostgreSQL` and server is `pgsqldb`, with credentials from `.env`. Inside Compose use `pgsqldb`, not `localhost`.
+
 Password reset and invite mail never leaves the machine in development:
 `MAIL_TRANSPORT=smtp` points at `mailpit`, and every message appears at
 <http://localhost:8025> with its links clickable. Set `MAIL_TRANSPORT=log` to
