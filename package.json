@@ -50,7 +50,7 @@
   },
   "dependencies": {
     "@nestjs/common": "^11.1.19",
-    "@nestjs/config": "^4.0.4",
+    "@nestjs/config": "^12.0.1",
     "@nestjs/core": "^11.1.19",
     "@nestjs/jwt": "^11.0.2",
     "@nestjs/passport": "^11.0.5",
@@ -63,7 +63,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.3",
     "dotenv": "^16.6.1",
-    "joi": "^17.13.3",
+    "joi": "^18.3.2",
     "multer": "^2.5.0",
     "nodemailer": "^10.6.1",
     "passport": "^0.7.0",
@@ -122,8 +122,12 @@
     "rootDir": "src",
     "testRegex": ".spec.ts$",
     "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
+      "^.+\\.ts$": "ts-jest",
+      "@nestjs/config/.+\\.js$": "<rootDir>/../test/jest-transpile-esm.js"
     },
+    "transformIgnorePatterns": [
+      "node_modules/(?!@nestjs/config/)"
+    ],
     "collectCoverageFrom": [
       "**/*.(t|j)s"
     ],
