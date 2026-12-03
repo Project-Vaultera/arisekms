@@ -74,8 +74,8 @@ wsl --list --verbose   # run in PowerShell, Ubuntu must show VERSION 2
 ## First-run setup
 
 ```bash
-git clone <arisekms-remote> ~/oss-vaultera/arisekms
-cd ~/oss-vaultera/arisekms
+git clone <arisekms-remote> ~/arisekms
+cd ~/arisekms
 ```
 
 ### 1. Backend env
