@@ -50,7 +50,7 @@
   },
   "dependencies": {
     "@nestjs/common": "^11.1.19",
-    "@nestjs/config": "^4.0.4",
+    "@nestjs/config": "^12.0.1",
     "@nestjs/core": "^11.1.19",
     "@nestjs/jwt": "^11.0.2",
     "@nestjs/passport": "^11.0.5",
@@ -63,7 +63,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.3",
     "dotenv": "^16.6.1",
-    "joi": "^17.13.3",
+    "joi": "^18.3.2",
     "multer": "^2.5.0",
     "nodemailer": "^10.6.1",
     "passport": "^0.7.0",
@@ -74,7 +74,7 @@
     "rimraf": "^5.0.10",
     "rxjs": "^7.8.2",
     "swagger-ui-express": "5.0.1",
-    "typeorm": "^0.3.28",
+    "typeorm": "^1.1.3",
     "uuid": "^10.0.0",
     "winston": "^3.19.0"
   },
@@ -106,7 +106,7 @@
     "lint-staged": "^15.5.2",
     "prettier": "^3.7.4",
     "supertest": "^7.1.4",
-    "ts-jest": "^29.1.2",
+    "ts-jest": "^29.4.15",
     "ts-loader": "^9.5.4",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
@@ -123,10 +123,11 @@
     "testRegex": ".spec.ts$",
     "transform": {
       "^.+\\.ts$": "ts-jest",
-      "@nestjs/typeorm/.+\\.js$": "<rootDir>/../test/jest-transpile-esm.js"
+      "@nestjs/typeorm/.+\\.js$": "<rootDir>/../test/jest-transpile-esm.js",
+      "@nestjs/config/.+\\.js$": "<rootDir>/../test/jest-transpile-esm.js"
     },
     "transformIgnorePatterns": [
-      "node_modules/(?!@nestjs/typeorm/)"
+      "node_modules/(?!@nestjs/(typeorm|config)/)"
     ],
     "collectCoverageFrom": [
       "**/*.(t|j)s"
