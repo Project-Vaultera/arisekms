@@ -74,7 +74,7 @@ wsl --list --verbose   # run in PowerShell, Ubuntu must show VERSION 2
 ## First-run setup
 
 ```bash
-git clone <arisekms-remote> ~/arisekms
+git clone https://github.com/Project-Vaultera/arisekms.git ~/arisekms
 cd ~/arisekms
 ```
 
@@ -119,10 +119,7 @@ docker compose exec app npm run seed:roles   # idempotent, resets password and r
 | `arisemember` | Arise Member | `Arise@2026` |
 | `ariseanalyst` | Arise Data Analyst | `Arise@2026` |
 
-On production run `npm run seed:roles:prod` instead. It needs
-`SEED_ALLOW_PRODUCTION=1` and `SEED_ROLES_PASSWORD` (>= 12 chars), and
-`SEED_ROLES_ONLY=arisemember,ariseanalyst` narrows the run to those accounts —
-see [`docs/specs/production-seeding.md`](docs/specs/production-seeding.md).
+Production seeding: [`docs/specs/production-seeding.md`](docs/specs/production-seeding.md).
 
 ### 5. Seed demo dashboard data (optional)
 
@@ -130,11 +127,7 @@ see [`docs/specs/production-seeding.md`](docs/specs/production-seeding.md).
 docker compose exec app npm run seed:demo
 ```
 
-Creates 71 demo members (`demo.member.1`–`71`, password `DemoPass123!`, eleven inactive), 70 demo companies, ~40 reports across the last 26 weeks, ~30 certificates, and 12 knowledge docs with backdated timestamps so the dashboard charts, timeline, and recent activity have content. Staff see everything; members only see their own company's submissions (server-enforced). Re-running converges: accounts, companies, activities and tickets are matched by username/name/title/subject, and the once-only content is skipped after a completed run — an interrupted run retries it.
-
-On production use `npm run seed:demo:prod` with `SEED_ALLOW_PRODUCTION=1` and
-`SEED_DEMO_PASSWORD`; the development password is never used on a live
-deployment. To wipe (orphan files under `./uploads` are harmless in dev):
+Fills the dashboard with demo members, companies, reports, certificates, and knowledge docs. To wipe (orphan files under `./uploads` are harmless in dev):
 
 ```sql
 DELETE FROM users WHERE username LIKE 'demo.member.%';  -- cascades their reports + certificates
