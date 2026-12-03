@@ -4,67 +4,9 @@
 
 NestJS REST API + React/Vite + PostgreSQL in Docker Compose, optimized for Ubuntu on WSL2. AI agents must read `AGENTS.md` before editing.
 
-## New contributor checklist
-
-First run (copy-paste):
-
-```bash
-git clone <arisekms-remote> ~/oss-vaultera/arisekms
-cd ~/oss-vaultera/arisekms
-cp .env.template .env
-chmod +x ./scripts/generate-jwt-keys
-./scripts/generate-jwt-keys
-# paste JWT_PUBLIC_KEY_BASE64 / JWT_PRIVATE_KEY_BASE64 into .env, set DB_PASS + DEFAULT_ADMIN_USER_PASSWORD
-cp arisekms-fe/.env.example arisekms-fe/.env
-docker compose up --build -d
-docker compose exec app npm run migration:run
-docker compose exec app npm run cli:dev
-curl -i http://localhost:3006/api/v1
-curl -i http://localhost:5176
-```
-
-Returning contributor:
-
-```bash
-git pull --ff-only
-docker compose up -d
-docker compose exec app npm run migration:run
-docker compose ps
-```
-
-## Table of contents
-
-- [Product scope](#product-scope)
-- [Technology stack](#technology-stack)
-- [Repository structure](#repository-structure)
-- [Local services](#local-services)
-- [Prerequisites](#prerequisites)
-- [First-run setup](#first-run-setup)
-- [Production deployment](#production-deployment)
-- [Returning contributors](#returning-contributors)
-- [Branch switching and resets](#branch-switching-and-resets)
-- [Application configuration](#application-configuration)
-- [Authentication](#authentication)
-- [Daily commands](#daily-commands)
-- [Troubleshooting](#troubleshooting)
-- [Security baseline](#security-baseline)
-- [Working with AI coding agents](#working-with-ai-coding-agents)
-- [License](#license)
-
 ## Product scope
 
-KMS placeholder — domain entities are TBD:
-
-| Area | Status |
-| --- | --- |
-| Workspaces / tenants | TBD (single-tenant code; company scoping only in ticket/certificate/report/activity via `getCompanyMemberUserIds`) |
-| Identity and access | Starter JWT (see Authentication) + role ACLs per module |
-| Documents / notes | Knowledge moderation live: member upload → `submitted`, staff auto-`approved`, `POST :id/review`, `GET :id/history` |
-| Tags and search | Title/description/ID search + category filter on Knowledge Products |
-| Sharing | Approved docs visible to all; own pending docs visible to author only |
-| Audit history | `src/audit/` (writes auto-recorded) + per-document timeline (`KNOWLEDGE_*` actions) |
-
-First slice done: sign in → member submits report/knowledge → staff approves in Approvals → member sees it in library. Cross-tenant 404 hiding is still TBD (see `SECURITY.md` H6).
+Sign in, then a member submits a report or knowledge document, staff approve it, and the member sees it in the library. Tenancy is still single-tenant; cross-tenant 404 hiding is TBD (`SECURITY.md` H6). Role powers and the knowledge, profile, and audit rules are in `AGENTS.md`.
 
 ## Technology stack
 
@@ -131,6 +73,11 @@ wsl --list --verbose   # run in PowerShell, Ubuntu must show VERSION 2
 
 ## First-run setup
 
+```bash
+git clone <arisekms-remote> ~/oss-vaultera/arisekms
+cd ~/oss-vaultera/arisekms
+```
+
 ### 1. Backend env
 
 ```bash
@@ -159,19 +106,10 @@ docker compose exec app npm run cli:dev   # creates it-admin if missing
 
 `cli:dev` runs `src/cli.ts` and is idempotent. Default login: `it-admin` / value of `DEFAULT_ADMIN_USER_PASSWORD` (`Arise@2026` unless changed).
 
-### 3b. Roles + POV check accounts (dev only)
-
-Single role per user (`CreateUserInput.roles` / `UpdateUserInput.roles` accept exactly one):
-
-| Role | Powers |
-|---|---|
-| `ARISE_IT_ADMIN` | Manage everything; Governance → User Directory (accounts, role assignment, disable) + Support Monitoring + Audit Logs |
-| `ARISE_SECRETARIAT` | Member approvals + full Manage on content; Member Directory stays here |
-| `ARISE_MEMBER` | Author-scoped CRUD on content; apply for membership; knowledge: upload lands `submitted`, edit/delete own pending, read approved + own |
-| `ARISE_DATA_ANALYST` | List/Read on approved content (knowledge: approved-only) + reports/summary/performance/activities/certificates/tickets; no users/companies/membership-analytics, no writes |
+### 4. Roles + POV check accounts (dev only)
 
 ```bash
-docker compose exec app npm run seed:roles   # idempotent, resets password +<|place_holder_mm_span_0442|>
+docker compose exec app npm run seed:roles   # idempotent, resets password and role
 ```
 
 | Username | Role | Password |
@@ -186,9 +124,7 @@ On production run `npm run seed:roles:prod` instead. It needs
 `SEED_ROLES_ONLY=arisemember,ariseanalyst` narrows the run to those accounts —
 see [`docs/specs/production-seeding.md`](docs/specs/production-seeding.md).
 
-Demo content accounts (from `seed:demo`, §4): `demo.member.1`–`71`, password `DemoPass123!` (eleven inactive). Default admin: `it-admin` / `DEFAULT_ADMIN_USER_PASSWORD`.
-
-### 4. Seed demo dashboard data (optional)
+### 5. Seed demo dashboard data (optional)
 
 ```bash
 docker compose exec app npm run seed:demo
@@ -205,28 +141,9 @@ DELETE FROM users WHERE username LIKE 'demo.member.%';  -- cascades their report
 DELETE FROM knowledge_documents WHERE title LIKE 'Demo:%';
 ```
 
-### 4b. Knowledge moderation (how docs flow)
+### 6. Verify
 
-- Member `POST /api/v1/knowledge` (multipart: `title`, `description`, `category`, `file`) → saved `submitted`, visible to author only.
-- Staff (secretariat/IT admin) uploads skip the queue → saved `approved`.
-- Review: `POST /api/v1/knowledge/:id/review` `{status: approved|rejected, reason?}` — secretariat/IT-admin only, reject requires `reason` (≤500 chars), second decision → 409.
-- Author edits own pending docs: `PATCH /api/v1/knowledge/:id` (multipart, optional replacement `file`); editing a `rejected` doc resubmits it (`submitted`, reason cleared).
-- Author deletes own pending docs: `DELETE /api/v1/knowledge/:id`. Analysts list everything but can only read `approved` docs.
-- Timeline: `GET /api/v1/knowledge/:id/history` (author or reviewer) returns the `KNOWLEDGE_UPLOADED/EDITED/RESUBMITTED/APPROVED/REJECTED` audit trail, oldest first.
-- Migration `AddKnowledgeModeration` backfills pre-moderation docs to `approved`.
-- FE: Knowledge Products page (search + category filter, Preview/Download, Upload Document modal, status badges, History dialog); Approvals page Documents tab with bulk approve/reject.
-
-### 4c. Profile, avatar, sessions, invites
-
-- `PATCH /api/v1/users/me` — self-service `name`, `email`, `gender` + password change (`password` + `currentPassword`, 6–100 chars). A password change bumps `tokenVersion`, signing out **all** devices including this one — FE redirects to login.
-- `POST /api/v1/users/me/sessions/revoke` — sign out all devices now (bumps `tokenVersion`).
-- Avatar (jpg/png): `POST /api/v1/users/me/avatar` (multipart `file`), `GET /api/v1/users/me/avatar/file`, `DELETE /api/v1/users/me/avatar`. Migration `AddUserAvatar`.
-- `POST /api/v1/auth/invite` — IT-admin only, creates an account with an explicit single role (Governance → User Directory → Invite user). A supplied password can be used immediately; omit it and the invitee sets one from the mailed link (`POST /api/v1/auth/accept-invite`). Resend with `POST /api/v1/auth/invite/:id/resend`.
-- FE Profile page: avatar upload/remove, personal info, password change, sign-out-all-devices, activity overview.
-
-### 5. Verify (what actually exists)
-
-`GET /api/v1/health` returns `{"status":"ok"}` (also used by container healthchecks). Verify with:
+`GET /api/v1/health` returns `{"status":"ok"}` (also used by the production image healthcheck). Verify with:
 
 ```bash
 curl -i http://localhost:3006/api/v1          # hello from AppController
@@ -244,37 +161,9 @@ Open <http://localhost:3006/api/v1/swagger> and <http://localhost:5176> in a bro
 rg "setGlobalPrefix|SwaggerModule.setup|Controller\(" src
 ```
 
-## Production deployment
+## Production
 
-Production runs on a single Linux VPS with Docker Compose + Caddy at
-**https://arisekms.vaulteralabs.com**. Caddy serves the built React SPA,
-reverse-proxies `/api/*` to NestJS on the same origin (no CORS), and manages
-Let's Encrypt certificates. Only ports 80/443 are public; Postgres and the API
-stay on the internal Docker network.
-
-```bash
-cp .env.production.template .env.production
-chmod 600 .env.production
-# fill in DOMAIN, ACME_EMAIL, DB_PASS, DEFAULT_ADMIN_USER_PASSWORD, JWT keys
-./deploy/deploy.sh
-```
-
-For the very first deploy, before any image exists in GHCR, build locally:
-`docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build`.
-
-The API container entrypoint applies pending migrations before it starts
-serving. Create the first admin once:
-
-```bash
-docker compose --env-file .env.production -f docker-compose.prod.yml \
-  exec app npm run cli:prod
-```
-
-Full runbook (DNS, server setup, CI/CD secrets, backups, rollback, security
-checklist, troubleshooting): [`docs/deployment.md`](docs/deployment.md).
-
-CI/CD: `.github/workflows/deploy.yml` builds and pushes both images to GHCR on
-every push to `main`, then pulls and restarts the stack over SSH.
+**https://arisekms.vaulteralabs.com**. Env, first boot, migrations, backups, and rollback: [`docs/deployment.md`](docs/deployment.md).
 
 ## Returning contributors
 
@@ -291,7 +180,7 @@ After changing `arisekms-fe/.env`: `docker compose restart frontend`.
 
 ```bash
 # new work
-git checkout master && git pull --ff-only
+git checkout main && git pull --ff-only
 git checkout -b {feat,fix,docs,style,refactor,perf,test,build,ci,chore}/<issue>-one-liner
 docker compose exec app npm run migration:run
 
@@ -308,24 +197,11 @@ Never edit an applied/shared migration — add a new one. Never run `down -v` wi
 
 ## Application configuration
 
-### CORS
+CORS in `src/main.ts` allows the dev frontend origins (`http://localhost:5176` and `http://127.0.0.1:5176`) plus `CORS_ORIGINS`.
 
-`src/main.ts` allows only the KMS frontend (dev baseline):
+All frontend calls go through `arisekms-fe/src/api/client.js` (baseURL from `VITE_API_URL`, Bearer interceptor, single-flight 401 → `POST /auth/refresh-token`). Never scatter `fetch`/`axios` in pages.
 
-```typescript
-app.enableCors({
-  origin: ['http://localhost:5176', 'http://127.0.0.1:5176'],
-  credentials: true,
-});
-```
-
-### Frontend API layer
-
-All calls go through `arisekms-fe/src/api/client.js` (baseURL from `VITE_API_URL`, Bearer interceptor, single-flight 401 → `POST /auth/refresh-token`). Never scatter `fetch`/`axios` in pages. `shortcut: localStorage tokens are dev-only; HttpOnly refresh cookie + revocation list is the prod upgrade.`
-
-### Adminer
-
-<http://localhost:8086> — System `PostgreSQL`, Server `pgsqldb`, credentials from `.env`. Use `pgsqldb`, not `localhost`, inside Compose.
+Adminer is at <http://localhost:8086>. System `PostgreSQL`, server `pgsqldb`, credentials from `.env`. Use `pgsqldb`, not `localhost`, inside Compose.
 
 ## Authentication
 
@@ -358,7 +234,7 @@ Guards: `LocalAuthGuard` (login), `JwtAuthGuard` (routes), `JwtRefreshGuard` (re
 
 | Symptom | Fix |
 | --- | --- |
-| `GET /api/v1/health` 404 | Expected — no health controller yet; verify with `GET /api/v1` + `/api/v1/swagger` |
+| `GET /api/v1/health` 404 | Not expected. `AppController` returns `{"status":"ok"}`. Check `APP_PORT` and that `app` is this build. A 200 means the process is up, not that migrations have run |
 | `Cannot GET /` | Expected — global prefix is `/api/v1`; `/` is outside the app |
 | React can't reach API | Check `VITE_API_URL`, CORS `5176`, port `3006`, `docker compose restart frontend` |
 | PG connect fail | Inside Compose use `DB_HOST=pgsqldb`; compare `DB_*` in `.env` vs compose |
@@ -371,20 +247,6 @@ Guards: `LocalAuthGuard` (login), `JwtAuthGuard` (routes), `JwtRefreshGuard` (re
 ```bash
 docker compose logs --tail=200 app
 docker compose exec pgsqldb pg_isready -U "$DB_USER" -d "$DB_NAME"
-```
-
-## Security baseline
-
-Server-enforced tenant scope + cross-tenant denial tests; validation pipes on all input; no secrets/tokens/PII in logs; rate-limit auth when abuse-prone endpoints land; validated uploads + private storage when files land; encrypted backups before prod data; `npm audit` clean or exception recorded. Never commit `.env`, keys, or tokens — pre-commit check is `git status` + `git diff --cached --stat`.
-
-## Working with AI coding agents
-
-```text
-Read AGENTS.md and README.md first.
-Implement: <feature>
-Acceptance criteria:
-- Given <context>, when <action>, then <result>.
-Inspect existing patterns. Add migrations + tests. Report checks run.
 ```
 
 ## License
