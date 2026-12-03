@@ -100,7 +100,7 @@ Before opening any issues, it is prefered to ensure that the issue is not alread
 
 ## First-run setup
 
-Machine prerequisites (WSL2, Docker) are in the [README](README.md#prerequisites).
+Machine prerequisites are in the [README](README.md#prerequisites).
 
 ```bash
 git clone https://github.com/Project-Vaultera/arisekms.git ~/arisekms

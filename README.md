@@ -2,7 +2,7 @@
 
 > Open-source knowledge management system (placeholder scope).
 
-NestJS REST API + React/Vite + PostgreSQL in Docker Compose, optimized for Ubuntu on WSL2. AI agents must read `AGENTS.md` before editing.
+NestJS REST API + React/Vite + PostgreSQL in Docker Compose. AI agents must read `AGENTS.md` before editing.
 
 ## Product scope
 
@@ -64,11 +64,13 @@ get the links in the API log instead. See `docs/specs/email-reset-and-invite.md`
 
 ## Prerequisites
 
-Windows 10/11, WSL2 Ubuntu, Docker Desktop with WSL Integration → Ubuntu, Git inside Ubuntu. Keep the repo under `/home/...`, not `/mnt/c/...`.
+Git, and Docker with Compose v2 (`docker compose`). The Compose images supply Node and PostgreSQL 16.3.
 
 ```bash
-docker --version && docker compose version && git --version && docker info
-wsl --list --verbose   # run in PowerShell, Ubuntu must show VERSION 2
+git --version
+docker --version
+docker compose version
+docker info
 ```
 
 ## First-run setup
