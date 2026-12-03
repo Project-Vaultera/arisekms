@@ -165,35 +165,9 @@ rg "setGlobalPrefix|SwaggerModule.setup|Controller\(" src
 
 **https://arisekms.vaulteralabs.com**. Env, first boot, migrations, backups, and rollback: [`docs/deployment.md`](docs/deployment.md).
 
-## Returning contributors
+## Working on the code
 
-```bash
-git pull --ff-only
-docker compose up -d
-docker compose exec app npm run migration:run
-docker compose exec app npm run cli:dev   # safe to re-run after pulls
-```
-
-After changing `arisekms-fe/.env`: `docker compose restart frontend`.
-
-## Branch switching and resets
-
-```bash
-# new work
-git checkout main && git pull --ff-only
-git checkout -b {feat,fix,docs,style,refactor,perf,test,build,ci,chore}/<issue>-one-liner
-docker compose exec app npm run migration:run
-
-# schema changed on this branch?
-npm run migration:generate --name=AddFoo   # review file, then commit it
-docker compose exec app npm run migration:run
-docker compose exec app npm run migration:revert   # undo last, dev only
-
-# nuke everything (deletes PG data + node_modules volumes)
-docker compose down -v
-```
-
-Never edit an applied/shared migration — add a new one. Never run `down -v` without a backup.
+Pull, branch, migrate, daily commands, and commit messages: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Application configuration
 
@@ -215,20 +189,6 @@ Adminer is at <http://localhost:8086>. System `PostgreSQL`, server `pgsqldb`, cr
 - Knowledge: `POST /api/v1/knowledge` (member → `submitted`, staff → `approved`), `PATCH /api/v1/knowledge/:id` (author-pending, optional file), `POST /api/v1/knowledge/:id/review` (staff), `GET /api/v1/knowledge/:id/history` (author/reviewer), `DELETE /api/v1/knowledge/:id` (author-pending)
 
 Guards: `LocalAuthGuard` (login), `JwtAuthGuard` (routes), `JwtRefreshGuard` (refresh).
-
-## Daily commands
-
-| Task | Command |
-| --- | --- |
-| Config check | `docker compose config` |
-| Start / rebuild | `docker compose up -d` / `docker compose up --build -d` |
-| Status / logs | `docker compose ps` / `docker compose logs -f app frontend` |
-| Shell in API | `docker compose exec app sh` |
-| Migrate / revert | `docker compose exec app npm run migration:run` / `... migration:revert` |
-| Test / lint / build (BE) | `docker compose exec app npm test` / `npm run lint` / `npm run build` |
-| Build (FE) | `docker compose exec frontend npm run build` |
-| Audit (BE) | `docker compose exec app npm audit --omit=dev --audit-level=moderate` |
-| Stop (keep data) | `docker compose down` |
 
 ## Troubleshooting
 

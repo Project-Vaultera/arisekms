@@ -8,9 +8,9 @@
 
 1. Following branches should be used for primary code management
 
-   1. `master` there can be only this branch. This hold all the latest already released code.
+   1. `main` there can be only this branch. This hold all the latest already released code.
 
-   - in case we are doing tag based release, `master` can be used as stable bleeding edge releasable code.
+   - in case we are doing tag based release, `main` can be used as stable bleeding edge releasable code.
 
 2. `{type}/{GithubIssueNo}-issue-one-liner` should be the format for branch naming
    1. See [Type](#__type) section for branch `{type}`.
@@ -20,10 +20,10 @@
 
 Pull requests are the only way to propose a value you want to add. Following is a general workflow for submitting any requests.
 
-1. Clone the repo and create your branch from `master`.
+1. Clone the repo and create your branch from `main`.
 2. If you've added code that should be tested
 3. Ensure that your code doesn't fail to build
-4. Make pull request to `master` branch
+4. Make pull request to `main` branch
 5. Assign respective developers to review and merge pull request
 
 ### Commit Message Guidelines
@@ -96,4 +96,50 @@ reference Github issues that this commit **Closes**.
 
 ### Opening Issues
 
-Before opening any issues, it is prefered to ensure that the issue is not already reported by searching [here](https://github.com/monstar-lab-oss/nestjs-starter-rest-api/issues).
+Before opening any issues, it is prefered to ensure that the issue is not already reported by searching [here](https://github.com/Project-Vaultera/arisekms/issues).
+
+## Local workflow
+
+### Returning contributors
+
+```bash
+git pull --ff-only
+docker compose up -d
+docker compose exec app npm run migration:run
+docker compose exec app npm run cli:dev   # safe to re-run after pulls
+```
+
+After changing `arisekms-fe/.env`: `docker compose restart frontend`.
+
+### Branch switching and resets
+
+```bash
+# new work
+git checkout main && git pull --ff-only
+git checkout -b {feat,fix,docs,style,refactor,perf,test,build,ci,chore}/<issue>-one-liner
+docker compose exec app npm run migration:run
+
+# schema changed on this branch?
+npm run migration:generate --name=AddFoo   # review file, then commit it
+docker compose exec app npm run migration:run
+docker compose exec app npm run migration:revert   # undo last, dev only
+
+# nuke everything (deletes PG data + node_modules volumes)
+docker compose down -v
+```
+
+Never edit an applied/shared migration — add a new one. Never run `down -v` without a backup.
+
+### Daily commands
+
+| Task | Command |
+| --- | --- |
+| Config check | `docker compose config` |
+| Start / rebuild | `docker compose up -d` / `docker compose up --build -d` |
+| Status / logs | `docker compose ps` / `docker compose logs -f app frontend` |
+| Shell in API | `docker compose exec app sh` |
+| Migrate / revert | `docker compose exec app npm run migration:run` / `... migration:revert` |
+| Test / lint / build (BE) | `docker compose exec app npm test` / `npm run lint` / `npm run build` |
+| Build (FE) | `docker compose exec frontend npm run build` |
+| Audit (BE) | `docker compose exec app npm audit --omit=dev --audit-level=moderate` |
+| Stop (keep data) | `docker compose down` |
